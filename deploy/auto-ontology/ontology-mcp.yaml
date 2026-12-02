@@ -34,6 +34,10 @@ spec:
               value: http://frontend.auto-ontology.svc.cluster.local:3000
             - name: FASTMCP_STATELESS_HTTP
               value: "true"
+            # check_answerable runs model calls upstream (20-30 s); NVIDIA's
+            # default client timeout is 30 s, which cut it off.
+            - name: AUTO_ONTOLOGY_MCP_TIMEOUT_S
+              value: "180"
             - name: PYTHONPATH
               value: /app
           ports:

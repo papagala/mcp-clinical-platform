@@ -11,17 +11,28 @@ Layouts and their fields are in the slide-deck-builder skill's references/layout
 REPO = "https://github.com/papagala/mcp-clinical-platform/blob/feat/auto-ontology/"
 
 MIMIC = ["MIMIC-IV demo v2.2", "https://physionet.org/content/mimic-iv-demo/2.2/"]
+MIMIC_FULL = ["MIMIC-IV v2.2, credentialed", "https://physionet.org/content/mimiciv/2.2/"]
 DEFS = ["clinical-definitions.yaml", REPO + "ontology/clinical-definitions.yaml"]
+EVAL = ["eval/README.md", REPO + "eval/README.md"]
+QUESTIONS = ["eval/questions.yaml", REPO + "eval/questions.yaml"]
+# The eval's numbers live here, on the speaker's laptop only: eval/results/ is gitignored because it is built from
+# credentialed data. Listed in the notes, never first, so the slide footer keeps the public method source.
+RESULTS = ["eval/results/report.md, local only (credentialed data, gitignored)", "eval/results/report.md"]
 NVIDIA_AO = ["github.com/NVIDIA/auto-ontology", "https://github.com/NVIDIA/auto-ontology"]
+ANTHROPIC = ["Anthropic: effective agents", "https://www.anthropic.com/engineering/building-effective-agents"]
+MCP = ["modelcontextprotocol.io", "https://modelcontextprotocol.io/"]
+M3 = ["github.com/rafiattrach/m3", "https://github.com/rafiattrach/m3"]
+M3_PAPER = ["m3 paper, arXiv 2507.01053", "https://arxiv.org/abs/2507.01053"]
+CLONE = ["github.com/papagala/mcp-clinical-platform", "https://github.com/papagala/mcp-clinical-platform/tree/feat/auto-ontology"]
 HACKATHON = [
     "solo.io: 2026 hackathon winners",
     "https://www.solo.io/blog/celebrating-the-winners-of-the-2026-hackathon-for-mcp-ai-agents",
 ]
 
 DECK = {
-    "title": "Careful Agent, Wrong Number",  # browser tab and Google Slides file name
+    "title": "Build Agents You Can Check",  # browser tab and Google Slides file name
     "lang": "en-GB",
-    "max_slides": 13,  # check.py fails above this
+    "max_slides": 15,  # check.py fails above this; target 14
     "max_words": 45,  # visible words per slide, title excluded
 }
 
@@ -29,381 +40,474 @@ SLIDES = [
     {
         "id": "cold-open",
         "layout": "statement",
-        "kicker": "One SQLite file",
-        "title": "Average blood lactate: 2.41, or 356.4?",
-        "title_lines": ["Average blood lactate:", "2.41, or 356.4?"],
-        "lead": "Two queries over one SQLite file: the MIMIC-IV demo this platform serves, 100 patients. "
-        "One number is wrong. Which would your agent return?",
+        "kicker": "One question · full MIMIC-IV, real hospital records",
+        "title": "How many ICU readmissions are there?",
+        "title_lines": ["How many ICU", "readmissions are there?"],
+        "lead": "Same AI agent, same question: 6,942 on one run, 22,261 on the next. "
+        "Our written definition says 3,633. Every query ran without an error. Which one is right?",
         "factual": True,
         "notes": [
-            "About 90 seconds.",
-            "Don't explain yet. Read both numbers and ask for hands: who trusts 2.41, who trusts 356.4? "
-            "Same file, same SQLite engine, same question.",
-            "Both queries are short, readable and careful-looking, and neither of them errors. One is two orders of "
-            "magnitude off, and nothing in the stack says which.",
-            "The rest of the talk answers one question: how does a careful agent get that wrong, and what fixes it?",
-            "- Hands first, explanation later. If someone calls out LDH, smile and say: hold that thought.",
-            "LIVE PLACEHOLDERS: {{TERMS_DRAFTED}}, {{COMPILE_MINUTES}}, {{GATEWAY_TOOL_COUNT}}, {{ASK_RACE_RESULT}}, "
-            "{{ANSWERABLE_COVERAGE}}, {{MEDICAL_AGENT_ANSWER}}, {{OPS_RESULT}}, {{CONTEXT_ID}}. Fill them from one "
-            "rehearsal run: make ports, make ontology-seed, make status, then the demo end to end.",
+            "About a minute and a quarter, with the hands. Minute 0.",
+            "Don't explain yet. Read the three numbers and ask for hands: who'd put 22,261 in a report? 6,942? "
+            "3,633?",
+            "The first two came from the same AI agent, asked the same question on two different runs. Every query "
+            "was valid SQL; none errored. The third is the definition I wrote down: back in the ICU within 48 hours "
+            "of leaving it.",
+            "The data is MIMIC-IV: real, de-identified records from a Boston hospital, free for research once you're "
+            "credentialed. About 430,000 admissions in full; the open demo you'll see later is 100 patients.",
+            "So which is right? It depends on what you meant, and that's the talk: how to build an agent, and how to "
+            "check it answered the question you asked.",
+            "- Hands first, explanation later. If someone says 'it depends on the definition', smile: they've just "
+            "given my talk.",
+            "- If asked where to check the eval numbers: they're aggregates from eval/results/, which stays on my "
+            "laptop because it's built from credentialed rows. eval/README.md has the method and the commands to "
+            "reproduce them with your own access.",
+            "LIVE PLACEHOLDERS: {{ONTOLOGY_ARM_HEADLINE}}, {{CLAUDE_ROUTE}}, {{ASK_RACE_RESULT}}, "
+            "{{ANSWERABLE_COVERAGE}}, {{MEDICAL_AGENT_ANSWER}}, {{OPS_RESULT}}, {{CONTEXT_ID}}. Fill the "
+            "ontology-arm headline from eval/results/report.md once the ontology arm has run, or with 'not run yet' "
+            "if it hasn't. {{CLAUDE_ROUTE}} is the route the eval's Claude calls took (eval-method notes): name it "
+            "only after checking it against PhysioNet's guidance on online models. Fill the rest from one rehearsal: "
+            "make ports, make ontology-seed, make status, then the demo end to end.",
         ],
-        "sources": [MIMIC, DEFS],
+        "sources": [EVAL, MIMIC_FULL, DEFS, RESULTS],
     },
     {
         "id": "title",
         "layout": "title",
-        "kicker": "MCP · clinical data",
-        "title": "Careful Agent, Wrong Number",
-        "title_lines": ["Careful Agent,", "Wrong Number"],
-        "subtitle": "Access is not understanding: where clinical meaning lives on an MCP platform",
-        "chain": ["access", "meaning", "gate"],
+        "kicker": "Agentic AI · a worked example",
+        "title": "Build Agents You Can Check",
+        "title_lines": ["Build Agents", "You Can Check"],
+        "subtitle": "Tools, meaning, guardrails and evaluation, on real clinical data",
+        "chain": ["tools", "meaning", "guardrails", "eval"],
         "byline": "Oswaldo Gómez · 5 December 2026",
         "notes": [
-            "About a minute.",
-            "I'm Oswaldo: lead architect, and a physicist by training, from UNAM. A wrong unit bothers me more than "
-            "a wrong model.",
-            "Last time this repo was three layers: MCP, kagent, Agent Substrate. That platform was runner-up in the "
-            "Building Cool Agents track of Solo.io's 2026 Hackathon for MCP & AI Agents. This talk is what happened "
-            "when I stopped trusting its numbers and checked them against the data.",
-            "The chain on screen is the whole talk: access, which we had; meaning, which we didn't; and the gate, "
-            "which turned out to check something else.",
-            "- Say runner-up, Building Cool Agents track. Never winner. Source: solo.io blog, 6 May 2026, on the "
-            "federation slide.",
+            "About 45 seconds. By minute 2.",
+            "I'm Oswaldo, a physicist from UNAM in Mexico City turned lead architect; physics left me one habit: a "
+            "wrong unit bothers me more than a wrong model.",
+            "Everything here is in one public repo you can run yourself. An earlier version was runner-up in the "
+            "Building Cool Agents track of Solo.io's 2026 Hackathon for MCP & AI Agents; this version is what "
+            "happened when I checked its numbers.",
+            "Five ideas: what an agent is, then the four on screen, with a live demo in the middle and three things "
+            "to try before next Saturday.",
+            "- Say runner-up, Building Cool Agents track. Never winner.",
         ],
         "sources": [],
     },
     {
-        "id": "reveal",
+        "id": "loop",
+        "layout": "process",
+        "kicker": "Idea 1 · the agent",
+        "title": "An agent is a model in a loop with tools",
+        "steps": [
+            ["Instructions", "goal and rules"],
+            ["Model", "picks the next step"],
+            ["Tool", "a query, an API call"],
+            ["Result", "back to Model, until done"],
+        ],
+        "caption": "Unlike a chatbot, it acts. Here, it's one YAML file: instructions, model, tools.",
+        "factual": True,
+        "notes": [
+            "About 70 seconds.",
+            "Strip away the hype and an agent is small. A model, the large language model, gets instructions: a goal "
+            "and some rules. It picks a next step, and if that step needs the outside world, it calls a tool, a "
+            "function someone exposed: run a query, call an API. The result goes back in and the model decides "
+            "again, until it's done or out of budget.",
+            "Anthropic's engineers put it in one line: agents are typically just LLMs using tools based on "
+            "environmental feedback in a loop. So when one goes wrong, look at the instructions, the tools, or what "
+            "came back.",
+            "That's the difference from a chatbot. It isn't intelligence. It's whether anything happens when the "
+            "model finishes thinking. And in this repo an agent is one YAML file: instructions, which model, a list "
+            "of tools. You'll meet two live.",
+            "- Trace the loop with your hand: model, tool, result, back to the model.",
+        ],
+        "sources": [
+            ANTHROPIC,
+            ["medical-data-agent.yaml", REPO + "deploy/kagent-resources/medical-data-agent.yaml"],
+        ],
+    },
+    {
+        "id": "mcp",
+        "layout": "flow",
+        "kicker": "Idea 2 · MCP, Model Context Protocol",
+        "title": "Tools arrive over MCP: configuration, not engineering",
+        "title_lines": ["Tools arrive over MCP:", "configuration, not engineering"],
+        "input": ["Claude Code", "`.mcp.json`: one URL"],
+        "verb": "agentgateway",
+        "targets_heading": "Four servers",
+        "targets": [
+            "kagent_ agents",
+            "m3_ MIMIC-IV demo",
+            "registry_ catalogue",
+            "ontology_ meaning",
+        ],
+        "output": ["tools", "30, raw SQL hidden"],
+        "strip_label": "Built by others",
+        "strip": ["m3, Al Attrach et al.", "Auto Ontology, NVIDIA", "kagent, agentgateway, agentregistry"],
+        "factual": True,
+        "notes": [
+            "About 85 seconds.",
+            "Where do the tools come from? Over MCP, the Model Context Protocol: a plug standard. A server describes "
+            "its tools, any MCP client can discover and call them, and nobody writes glue for each pair. Claude Code "
+            "is my client, and its whole configuration is one URL in .mcp.json.",
+            "Behind that URL, agentgateway federates four MCP servers into 30 tools: kagent 2, m3 5, registry 14, "
+            "ontology 9; the prefix says who owns each. kagent runs agents inside Kubernetes, software that runs "
+            "programs on a cluster of machines, here a small one on my laptop. This m3 serves the 100-patient demo. "
+            "One tool is hidden on purpose: execute_mimic_query, raw SQL over patient records, so the only way to it "
+            "is an agent with a human gate.",
+            "Steal like an artist. m3 is the work of Rafi Al Attrach and his co-authors; I'm a contributor, not its "
+            "author. The meaning layer is NVIDIA's; kagent, agentgateway and agentregistry are other people's too. "
+            "Connecting each was configuration, not engineering. Before you write a tool, look for the one someone "
+            "already built.",
+            "- If asked about the newest MCP revision, 2026-07-28: none of these four servers speak it yet.",
+            "- Hackathon credit, if asked: runner-up, Building Cool Agents track, Solo.io, May 2026.",
+        ],
+        "sources": [
+            MCP,
+            [".mcp.json", REPO + ".mcp.json"],
+            ["k8s-resources.yaml", REPO + "deploy/agentgateway/k8s-resources.yaml"],
+            M3,
+            M3_PAPER,
+            NVIDIA_AO,
+            ["github.com/kagent-dev/kagent", "https://github.com/kagent-dev/kagent"],
+            ["github.com/agentgateway/agentgateway", "https://github.com/agentgateway/agentgateway"],
+            ["github.com/agentregistry-dev/agentregistry", "https://github.com/agentregistry-dev/agentregistry"],
+            HACKATHON,
+        ],
+    },
+    {
+        "id": "meaning",
         "layout": "table",
-        "kicker": "The reveal",
-        "title": "Nobody hallucinated. The label matched LDH.",
-        "columns": ["By label: LIKE '%lactate%'", "By itemid: 50813, 52442, 53154"],
+        "kicker": "Idea 3 · meaning · demo, 100 patients",
+        "title": "A query can run cleanly and still mean the wrong thing",
+        "title_lines": ["A query can run cleanly", "and still mean the wrong thing"],
+        "columns": ["By label: LIKE '%lactate%'", "By test ID: 50813, 52442, 53154"],
         "rows": [
             ["Rows", "1,437", "758"],
-            ["Above 2", "994", "315"],
-            ["Average", "356.4", "2.41 mmol/L"],
-            ["Also matched", "LDH: 663 rows, in IU/L", "nothing else"],
+            ["Average", "356.4, mixed units", "2.41 mmol/L"],
+            ["Also matched", "LDH, a different test: 679 rows, IU/L", "nothing else"],
         ],
         "accent_last": True,
         "factual": True,
         "notes": [
-            "About two minutes.",
-            "Search lab labels for lactate and lactate dehydrogenase rides along. LDH is a different test, reported "
-            "in IU/L: 663 rows, and every one reads above 2. That's 1,437 rows instead of 758, and the average goes "
-            "from 2.41 to 356.4.",
-            "Nobody hallucinated. Searching labels is what a careful analyst does with an unfamiliar schema. I'm not "
-            "claiming every model writes this query every time; I'm claiming it's the reasonable query, and nothing "
-            "downstream catches it.",
-            "And yes, 356 is obviously wrong, and some of you spotted it. The dangerous ones are the plausible ones; "
-            "I'm saving one of those for the demo. The difference isn't intelligence. It's whether anyone wrote "
-            "down that lactate means three itemids.",
-            "- MIMIC-IV demo data: exploration only, never clinical decisions.",
+            "About a minute.",
+            "Here's a reasonable-looking query on the demo: average every lab test whose label contains 'lactate', a "
+            "blood marker of tissues short of oxygen, in mmol/L. But lactate dehydrogenase, LDH, a different test, "
+            "rides along: three LDH tests, 679 rows, in IU/L, all above 2. The average jumps from 2.41 to 356.4, "
+            "mixing two units.",
+            "The right way is by itemid, the number MIMIC gives one lab test: 50813, 52442 and 53154 are blood "
+            "lactate. Nothing hallucinated, nothing errored. The label just matched more than we meant.",
+            "To be fair to the models: this is the query a careful person writes on an unfamiliar schema, not one I "
+            "caught a model writing. Strong models usually dodge this one; the failures I saw were quieter, and "
+            "we'll come back to them.",
+            "- MIMIC-IV demo data: for learning, never for clinical decisions.",
+            "- If there's time: lactate isn't special. Back in the ICU within 48 hours: 8 stays; within 30 days: 21. "
+            "Died in hospital: 15; has a death date: 31.",
         ],
         "sources": [MIMIC, DEFS],
     },
     {
-        "id": "pattern",
-        "layout": "claims",
-        "kicker": "The pattern",
-        "title": "Every clinical word hides a definition",
-        "claims": [
-            ["Readmitted in 48 h: 8. In 30 days: 21.", "Windows are choices"],
-            ["Died in hospital: 15. Have a death date: 31.", "Two columns, two questions"],
-            ["`los`: 3.68 days. `outtime - intime`: 0.014.", "SQLite subtracts strings, silently"],
-        ],
-        "factual": True,
-        "notes": [
-            "About two minutes.",
-            "Lactate isn't special. Readmission: 8 ICU stays are followed by another within 48 hours, 9 within 72, "
-            "21 within 30 days. The window is a definition, not a fact.",
-            "Mortality: hospital_expire_flag says 15 of 275 admissions ended in death; dod gives 31 patients, "
-            "because it counts deaths after discharge. Two questions, one word. Length of stay: los gives a mean of "
-            "3.68 days; outtime minus intime in SQLite subtracts strings and returns 0.014, with no error.",
-            "There's one more trap, and it's the plausible kind. I'm saving it for the demo.",
-            "- Don't mention race here. It's the live reveal.",
-        ],
-        "sources": [MIMIC, DEFS],
-    },
-    {
-        "id": "gate-limit",
-        "layout": "versus",
-        "kicker": "Last talk's gate",
-        "title": "The gate checks the SQL is safe, not that it's right",
-        "left": ["The gate can check", ["Who wrote the query", "Is it safe to run?", "Did a human approve?"]],
-        "right": ["It can't check", ["Is “lactate” lactate?", "Patients or admissions?", "Which window?"]],
-        "link": "one approval",
-        "note": "Field note: the approval bought a syntax error",
-        "factual": True,
-        "notes": [
-            "About two minutes.",
-            "Last time the payoff was the gate: clinical-ops-agent writes raw SQL, execute_mimic_query blocks, and "
-            "a human approves in the kagent UI. I still stand by it. Running ungated is a decision, not an oversight.",
-            "But the approver sees a block of SQL. They can judge whether it's dangerous, not whether LIKE "
-            "'%lactate%' means lactate; nobody at an approval prompt can see that itemid 50954 is LDH. My own field "
-            "note from August: the operator's approval bought a syntax error. The agent used a function SQLite "
-            "doesn't have and guessed a column name, and the query failed after the human said yes.",
-            "That was the lucky failure, because it was loud. The wrong answer runs. A careful agent plus a careful "
-            "gate still ships 356.4, so something has to hold the meaning before anyone writes SQL.",
-        ],
-        "sources": [
-            ["commit 0934955", "https://github.com/papagala/mcp-clinical-platform/commit/0934955"],
-            ["clinical-ops-agent.yaml", REPO + "deploy/kagent-resources/clinical-ops-agent.yaml"],
-        ],
-    },
-    {
-        "id": "context",
-        "layout": "claims",
-        "kicker": "The critic",
-        "title": "The bottleneck is context, not the model",
-        "claims": [
-            ["BEAVER agent: 10.8% → 30.1%", "GPT-5.2, then oracle schema-linking + hints"],
-            ["Enterprise SQL: 16% → 54% over a knowledge graph", "GPT-4, zero-shot"],
-            [
-                "“With one well-modeled source and a fixed set of questions, direct SQL may be enough.”",
-                "NVIDIA's caveat",
-            ],
-        ],
-        "factual": True,
-        "notes": [
-            "About two minutes.",
-            "The obvious objection: wait for a better model. On BEAVER's real warehouses a GPT-5.2 agent scores "
-            "10.8%. Give it oracle schema-linking and domain hints, an upper bound rather than something you can "
-            "deploy, and it reaches 30.1%. Over a knowledge graph, GPT-4 went from 16% to 54% on enterprise "
-            "questions. The model didn't change. Its context did.",
-            "Credit NVIDIA for saying the quiet part in their own README: with one well-modelled source and a fixed "
-            "set of questions, direct SQL may be enough. This is one source and a small schema, so I'm not arguing "
-            "size. I'm arguing clinical concepts: itemids, units, unit of analysis, time windows. And an agent "
-            "taking open questions is exactly not the fixed-questions case.",
-            "NVIDIA's own test is the one to keep: judge an ontology by the lift it gives the same agent without it.",
-            "- If asked about leaderboards: first on BIRD-Interact (Full, Query track, a-interact, Reward* 36.83, as "
-            "of 11 November); first on BEAVER Setting 0 by 14.1% to 14.0%, same base model. That's a tie; call it one.",
-            "- Running late? Say the title, read the NVIDIA line, move on.",
-        ],
-        "sources": [
-            ["arXiv 2409.02038", "https://arxiv.org/abs/2409.02038"],
-            ["arXiv 2311.07509", "https://arxiv.org/abs/2311.07509"],
-            NVIDIA_AO,
-            ["bird-interact.github.io", "https://bird-interact.github.io/"],
-            ["beaverbench.github.io", "https://beaverbench.github.io/#leaderboard"],
-        ],
-    },
-    {
-        "id": "draft-certify",
+        "id": "ontology",
         "layout": "process",
-        "kicker": "NVIDIA Auto Ontology",
-        "title": "The Auto covers the first draft. People certify the rest.",
-        "title_lines": ["The Auto covers the first draft.", "People certify the rest."],
+        "kicker": "Idea 3 · ontology: a dictionary with SQL",
+        "title": "A machine drafts the meaning. People certify it.",
+        "title_lines": ["A machine drafts the meaning.", "People certify it."],
         "steps": [
-            ["Draft", "From the schema alone: {{TERMS_DRAFTED}} terms"],
-            ["Review", "`clinical-definitions.yaml`, changed by pull request"],
-            ["Certify", "5 terms, 8 SQL definitions, via `make\u00a0ontology-seed`"],
+            ["Draft", "31 terms from 31 tables"],
+            ["Review", "one YAML file; so far, me"],
+            ["Certify", "5 terms, 8 SQL definitions"],
+            ["Sign", "a clinician: not yet"],
         ],
         "caption": "Change clinical meaning with a pull request, not in a prompt.",
         "factual": True,
         "notes": [
-            "About two minutes.",
-            "NVIDIA Auto Ontology: Apache-2.0, v1.3.0, out on 24 November. It reads a read-only copy, chmod 444, of "
-            "the same SQLite file m3 serves, and drafts on its own: {{TERMS_DRAFTED}} terms in {{COMPILE_MINUTES}} "
-            "minutes here. In NVIDIA's words, the Auto in the name covers the first draft.",
-            "Then a person does the part a machine shouldn't: say what lactate means here, and write the SQL that "
-            "computes it. One YAML file, five terms, eight SQL definitions, each run against the file before it was "
-            "committed. make ontology-seed attaches them to the drafted terms and certifies them.",
-            "Honest detail: certification in Auto Ontology is a flag on terms and attributes, not a review workflow. "
-            "The review is the pull request. I wrote these eight and I'm not a clinician; the pull request is where "
-            "a clinician signs. It imports and exports Apache Ossie YAML, so the meaning isn't locked in.",
-            "- The seed's last line should say 5 certified with 8 reviewed SQL definitions. If it says fewer, say so.",
+            "About 75 seconds.",
+            "So where does meaning live? In an ontology: a dictionary of what the words mean in this data, each with "
+            "the SQL that computes it. Writing one is tedious, so a machine drafts it. NVIDIA Auto Ontology, open "
+            "source, read the same SQLite file m3 serves and drafted 31 terms from 31 tables on its own, in about 45 "
+            "minutes. In NVIDIA's words, the Auto in the name covers the first draft.",
+            "Then people do the part a machine shouldn't: say what lactate, readmission and patient mean here. "
+            "That's one YAML file, and so far the reviewer is me: five terms, eight SQL definitions, each run "
+            "against the data before it was committed. make ontology-seed marks them certified. The other 26 drafts "
+            "stay drafts: searchable, but nobody has checked them.",
+            "And I'm not a clinician; nobody clinical has signed these yet. A pull request is where they would. "
+            "Change clinical meaning with a pull request, not in a prompt.",
+            "- Certification in Auto Ontology is a flag on a term, not a review workflow. The review is the pull "
+            "request.",
         ],
-        "sources": [NVIDIA_AO, DEFS, ["Apache Ossie", "https://ossie.apache.org/"]],
+        "sources": [NVIDIA_AO, DEFS, ["ontology-seed.py", REPO + "deploy/ontology-seed.py"]],
     },
     {
-        "id": "federation",
-        "layout": "flow",
-        "kicker": "Federation",
-        "title": "Meaning became a fourth MCP server, not a new platform",
-        "title_lines": ["Meaning became a fourth MCP server,", "not a new platform"],
-        "input": ["client", "Claude Code"],
-        "verb": "agentgateway",
-        "targets_heading": "One /mcp, four servers",
-        "targets": [
-            "kagent_ agents",
-            "m3_ MIMIC-IV",
-            "registry_ catalogue",
-            "ontology_ meaning",
-            "+execute_mimic_query denied",
-        ],
-        "output": ["tools", "{{GATEWAY_TOOL_COUNT}}"],
-        "strip_label": "Built by others",
-        "strip": ["Auto Ontology, NVIDIA", "m3, MIT"],
-        "factual": True,
-        "notes": [
-            "About 90 seconds.",
-            "Same platform as last time, the one the hackathon named runner-up: Kind and ArgoCD, agentgateway "
-            "federating MCP servers behind one /mcp, kagent running agents as Kubernetes objects, m3 serving "
-            "MIMIC-IV, agentregistry cataloguing it. Auto Ontology is a fourth server with nine read-only ontology_ "
-            "tools. ArgoCD renders NVIDIA's published chart, untouched, plus two additive kustomize patches.",
-            "Steal like an artist: the meaning layer is NVIDIA's, and m3 is built and maintained at MIT; I'm a "
-            "contributor, not its author. Connecting it was configuration, not engineering, with one exception: "
-            "the identity adapter on the next slide.",
-            "Missing on purpose: execute_mimic_query is denied at the gateway, so the only way to raw SQL is the "
-            "gated agent. Expect kagent 2, m3 5, registry 14, ontology 9; confirm {{GATEWAY_TOOL_COUNT}} live. If "
-            "someone asks about the 2026-07-28 spec: none of these four servers speak it yet.",
-        ],
-        "sources": [
-            ["k8s-resources.yaml", REPO + "deploy/agentgateway/k8s-resources.yaml"],
-            ["kustomization.yaml", REPO + "deploy/auto-ontology/kustomization.yaml"],
-            HACKATHON,
-            NVIDIA_AO,
-            ["github.com/rafiattrach/m3", "https://github.com/rafiattrach/m3"],
-            ["m3 paper, arXiv 2507.01053", "https://arxiv.org/abs/2507.01053"],
-        ],
-    },
-    {
-        "id": "identity",
+        "id": "guardrails",
         "layout": "versus",
-        "kicker": "Identity",
-        "title": "Agents get their own identity, never a borrowed human's",
-        "left": ["People", ["OAuth sign-in, NVIDIA's design", "Calls run as that person", "Sidecar on `:3003`"]],
-        "right": ["In-cluster agents", ["Own viewer-role account", "Token in a Kubernetes Secret", "Never a borrowed token"]],
-        "link": "same image, same tools",
-        "note": "Demo caveat: the gateway path uses the agent's account",
+        "kicker": "Idea 4 · guardrails",
+        "title": "Agents get an identity of their own, and a human gate",
+        "title_lines": ["Agents get an identity of their own,", "and a human gate"],
+        "left": ["Agent identity", ["A read-only login for agents", "Never your personal token", "Logs name it, not you"]],
+        "right": [
+            "Human gate",
+            ["Pauses chosen tools", "`execute_mimic_query` waits for a click", "You judge safe, not correct"],
+        ],
+        "link": "two guardrails",
+        "note": "Field note: approved SQL still failed",
         "factual": True,
         "notes": [
             "About 90 seconds.",
-            "NVIDIA's MCP server is per-person OAuth by design, and their docs say why: a token for the server "
-            "itself would make every caller act as its owner, and nothing in the protocol would reveal it. They're "
-            "right, so for people I kept it: their server runs as a sidecar, and I can sign in from Claude Code.",
-            "A pod has no browser, and the easy fix is to paste my token into a Secret. Then the agent is me, and the "
-            "audit log says I asked. Instead, make ontology-seed creates a viewer-role account for agents, its token "
-            "in a Kubernetes Secret, read on every request so it can rotate. Same NVIDIA image, same nine tools; only "
-            "the identity layer is swapped. If you run pods with RBAC, you know this pattern: it's a service account.",
-            "The sharp question, before someone asks it: the ontology_ tools on the gateway run as that agent "
-            "account, so in today's demo I'm calling as the agent too. To be myself, I add NVIDIA's OAuth server on "
-            "localhost:3003. NVIDIA put the principle well in October: agents are only as trustworthy as the "
-            "boundaries they run within.",
-            "- You should be at about minute 15. End of this slide: switch to Claude Code before advancing.",
+            "Two guardrails, both boring on purpose. First, identity. NVIDIA's MCP server makes each person sign in, "
+            "because a shared token would make every caller act as its owner, and nothing in the protocol would show "
+            "it. An agent on a server can't open a browser to log in, so the easy fix is to paste in your own token. "
+            "Then the agent is you, and the logs say you asked. Instead, make ontology-seed creates a read-only "
+            "account just for agents and keeps its token in a Kubernetes Secret, a locked box the cluster hands to "
+            "the server.",
+            "Honest bit: it's one account. Both agents, and Claude Code through the gateway, share it, so the logs "
+            "can't tell them apart. One account per agent is the next step.",
+            "Second, a human gate. kagent's requireApproval pauses a named tool until someone clicks Approve. It "
+            "works per tool: clinical-ops-agent can run SQL it wrote, so execute_mimic_query waits; "
+            "medical-data-agent has no such tool, so it's ungated, by decision, not oversight.",
+            "The approver can judge whether SQL is safe to run, not whether it's right. My field note from August: I "
+            "approved a query and it still failed, on a syntax error.",
+            "- About minute 8. Switch to Claude Code before advancing.",
         ],
         "sources": [
+            ["clinical-ops-agent.yaml", REPO + "deploy/kagent-resources/clinical-ops-agent.yaml"],
             ["agent_identity.py", REPO + "deploy/auto-ontology/ontology-mcp/agent_identity.py"],
+            ["ontology-seed.py", REPO + "deploy/ontology-seed.py"],
             ["Auto Ontology docs/mcp.md", "https://github.com/NVIDIA/auto-ontology/blob/main/docs/mcp.md"],
-            ["oauth-sidecar.yaml", REPO + "deploy/auto-ontology/patches/oauth-sidecar.yaml"],
-            ["NVIDIA blog: Agent Toolkit", "https://blogs.nvidia.com/blog/enterprise-platforms-agent-toolkit/"],
+            ["commit 0934955", "https://github.com/papagala/mcp-clinical-platform/commit/0934955"],
         ],
     },
     {
         "id": "demo-trap",
         "layout": "table",
-        "kicker": "Live · MIMIC-IV demo",
-        "title": "The curated tool counted admissions. We asked about patients.",
-        "title_lines": ["The curated tool counted admissions.", "We asked about patients."],
+        "kicker": "Live · the trap · demo, 100 patients",
+        "title": "One question hid two choices: what to count, which labels",
+        "title_lines": ["One question hid two choices:", "what to count, which labels"],
         "columns": ["m3_get_race_distribution", "patient_race_group, certified"],
         "rows": [
             ["Counts", "admissions", "patients, latest admission"],
+            ["Groups", "BLACK/AFRICAN AMERICAN only", "all labels starting BLACK"],
             ["Black", "17.5%: 48 of 275", "10%: 10 of 100"],
-            ["Defined in", "the tool's code", "`clinical-definitions.yaml`"],
         ],
         "accent_last": True,
         "factual": True,
         "notes": [
-            "About three and a half minutes, live.",
-            "Reach first: /mcp, one endpoint, {{GATEWAY_TOOL_COUNT}} tools under four prefixes. Then ask what share "
-            "of patients are Black, and name the tool: m3_get_race_distribution. It says 17.5%. It's a curated tool "
-            "and it isn't wrong: it counts 275 admissions, and race is recorded per admission. LIKE 'BLACK%' over "
-            "admissions gives a third number, 18.5%. 356 you'd catch. 17.5% you wouldn't.",
-            "Then search_terms('race') finds the certified patient_race_group: one row per patient, latest "
-            "admission, rolled up. Ten of 100, 10%. ask_question returned {{ASK_RACE_RESULT}} and showed its SQL. "
-            "Careful with the claim: the model inside Auto Ontology still wrote that SQL. It's grounded in certified "
-            "meaning, and it shows its work.",
-            "The tool wasn't wrong. The word patients was undefined.",
+            "About three minutes, live.",
+            "Reach first: type /mcp in Claude Code. One endpoint, 30 tools, four prefixes. This is the cluster's m3, "
+            "on the 100-patient demo.",
+            "Ask what share of patients are Black, and name the tool: m3_get_race_distribution. It's curated, a "
+            "ready-made tool with fixed SQL, and it says 17.5%. Not wrong, just a different question. Change one "
+            "thing at a time. The labels first: it counts only BLACK/AFRICAN AMERICAN; every label starting BLACK "
+            "gives 18.5%, 51 of 275. Then the unit: those are admissions. One row per patient, latest admission: 10 "
+            "of 100, 10%.",
+            "search_terms('race') finds that as the certified patient_race_group; ask_question returned "
+            "{{ASK_RACE_RESULT}} and showed its SQL. 356 you'd catch. 17.5% you wouldn't.",
             "- Cluster server only, never m3-full, or the gate never fires later.",
-            "- Come back to this table after the live run, as the recap.",
             "- Backup if race misbehaves: the lactate question, 356.4 against 2.41.",
         ],
-        "sources": [DEFS, MIMIC],
-    },
-    {
-        "id": "demo-refusal",
-        "layout": "question",
-        "kicker": "Live · refusal",
-        "title": "Sometimes the right answer is “this data can't say”",
-        "title_lines": ["Sometimes the right answer is", "“this data can't say”"],
-        "question": "What ED triage acuity (ESI) did these patients arrive with?",
-        "chain": ["question", "check_answerable", "decline"],
-        "line": "The ED module isn't in the demo, so the agent says so.",
-        "small": "Live: {{ANSWERABLE_COVERAGE}}",
-        "factual": True,
-        "notes": [
-            "About 90 seconds, live.",
-            "A grounded agent should also know where the ground ends. Run ontology_check_answerable on the ED triage "
-            "question. The emergency department module isn't in the demo dataset; coverage comes back "
-            "{{ANSWERABLE_COVERAGE}}, and the answer says what the data can't tell you instead of inventing an ESI "
-            "breakdown from something that sounds close.",
-            "The opening slide was a wrong number nobody flagged. This is the opposite: no number, and a flag.",
-            "- Capture the tool's wording for the recorded fallback.",
-        ],
-        "sources": [MIMIC],
+        "sources": [MIMIC, DEFS],
     },
     {
         "id": "demo-agents",
         "layout": "table",
-        "kicker": "Live · two agents",
-        "title": "Ground first, gate what's left",
+        "kicker": "Live · two agents · demo, 100 patients",
+        "title": "Reuse certified meaning; gate the agent's own SQL",
+        "title_lines": ["Reuse certified meaning;", "gate the agent's own SQL"],
         "columns": ["medical-data-agent", "clinical-ops-agent"],
         "rows": [
             ["Asked", "average blood lactate", "first-day lactate > 2: died in hospital?"],
-            ["Own SQL", "none", "only the join is new"],
+            ["Writes SQL", "ask_question, unreviewed", "the agent, reusing certified SQL"],
             ["Gate", "ungated, by design", "`execute_mimic_query` waits"],
             ["Expect", "2.41 mmol/L", "10 of 42 stays"],
         ],
         "factual": True,
         "notes": [
-            "About four minutes, live.",
-            "Agents share the meaning. Ask medical-data-agent for the average blood lactate. It writes no SQL of its "
-            "own: it goes through blood_lactate_mmol_l, and ask_question's model writes the SQL, grounded in that "
-            "definition and shown. It answers {{MEDICAL_AGENT_ANSWER}}; expect 2.41 mmol/L. Ungated on purpose: the "
-            "meaning was reviewed before the question was asked.",
-            "Then clinical-ops-agent: of ICU stays with a first-day lactate above 2 mmol/L, how many died in "
-            "hospital? The curated tools can't join that, so it grounds first, reuses the certified "
-            "hyperlactatemia_day1 and in_hospital_mortality SQL, names the join as the new part, and calls "
-            "execute_mimic_query. Blocked. Approve, and expect 10 of 42, out of 86 stays with a first-day lactate: "
-            "{{OPS_RESULT}}.",
-            "Last time the approval bought a syntax error. This time it bought a grounded query, and I only had to "
-            "read the new part. Same database, same meaning. The gate isn't about how risky the data is; it's about "
-            "who wrote the question, and who defined what it means.",
-            "- Both calls: kagent_invoke_agent over the gateway. Both agents reach the ontology as its viewer "
-            "account, not as me.",
-            "- Print the approval link in full: http://localhost:8090/agents/kagent/clinical-ops-agent/chat/"
-            "{{CONTEXT_ID}}. A path segment, not ?session=. make approve opens it too.",
-            "- If the live number isn't 10 of 42, say so: that delta is exactly what the approver is there to read.",
+            "About four and a half minutes, live.",
+            "Now two agents running in kagent, on the small cluster on my laptop, both on gpt-4.1-mini, called "
+            "through the gateway with kagent_invoke_agent. Ask medical-data-agent for the average blood lactate. It "
+            "finds the certified blood_lactate_mmol_l, and ask_question, Auto Ontology's own model, writes SQL from "
+            "that definition and shows it. Nobody reviews that SQL, which is why the definition underneath had to "
+            "be. It answers {{MEDICAL_AGENT_ANSWER}}; expect 2.41.",
+            "Then clinical-ops-agent: of ICU stays with a first-day lactate above 2, how many died in hospital? The "
+            "curated tools can't join that, so it's told to reuse the certified hyperlactatemia_day1 and "
+            "in_hospital_mortality SQL, name the join as new, and call execute_mimic_query. Blocked. Open the link, "
+            "read the SQL, approve. Expect 10 of 42: {{OPS_RESULT}}.",
+            "Reuse certified meaning; gate the SQL the agent writes itself. The gate is about who wrote the "
+            "question, and who defined what it means.",
+            "- Print the approval link in full: "
+            "http://localhost:8090/agents/kagent/clinical-ops-agent/chat/{{CONTEXT_ID}}. A path segment, not "
+            "?session=. make approve opens it too.",
+            "- If it wrote more than the join, say so: that's exactly what you're approving. If the live number "
+            "isn't 10 of 42, that difference is what the approver is there to read.",
+            "- Checkpoint: if clinical-ops-agent hasn't blocked by minute 15, stop. Read this slide's Expect row and "
+            "move on.",
+            "- Back on the slides by minute 16. Back after minute 18? Skip eval-me and say its lesson in one line on "
+            "the last slide: certify on a sample, validate on the full data.",
         ],
         "sources": [
-            ["clinical-ops-agent.yaml", REPO + "deploy/kagent-resources/clinical-ops-agent.yaml"],
+            MIMIC,
             ["medical-data-agent.yaml", REPO + "deploy/kagent-resources/medical-data-agent.yaml"],
+            ["clinical-ops-agent.yaml", REPO + "deploy/kagent-resources/clinical-ops-agent.yaml"],
             DEFS,
         ],
     },
     {
-        "id": "close",
-        "layout": "claims",
-        "kicker": "Three to steal",
-        "title": "Start with one file, one account and one gate",
-        "claims": [
-            ["Change clinical meaning with a pull request, not in a prompt", "One file"],
-            ["Give every agent its own identity, never your token", "One account"],
-            ["Ground first, gate what's left", "One gate"],
+        "id": "demo-refusal",
+        "layout": "question",
+        "kicker": "The refusal · demo data",
+        "title": "Sometimes the right answer is “this data can't say”",
+        "title_lines": ["Sometimes the right answer is", "“this data can't say”"],
+        "question": "What ED triage acuity (ESI) did these patients arrive with?",
+        "chain": ["question", "check_answerable", "decline"],
+        "line": "ESI is the nurse's 1–5 triage score. No triage data here, so the agent says so.",
+        "small": "Rehearsal: {{ANSWERABLE_COVERAGE}}",
+        "factual": True,
+        "notes": [
+            "About 30 seconds. Slide only: don't run it live.",
+            "A grounded agent should also know where the ground ends. ESI is the score a triage nurse gives on "
+            "arrival, and this dataset has no triage records. In rehearsal, ontology_check_answerable said "
+            "{{ANSWERABLE_COVERAGE}}, so the agent says so instead of inventing an answer.",
+            "In the eval, on full MIMIC-IV, both models declined all three unanswerable questions every run. Strong "
+            "models already say 'I can't' here. Test it anyway, which is the next idea.",
+            "- Fill {{ANSWERABLE_COVERAGE}} from the rehearsal run, in the tool's own words, six words at most.",
         ],
+        "sources": [MIMIC, QUESTIONS],
+    },
+    {
+        "id": "eval-method",
+        "layout": "process",
+        "kicker": "Idea 5 · evaluation",
+        "title": "To evaluate an agent, change one thing",
+        "steps": [
+            ["Gold answers", "an answer key, checked\u00a0by\u00a0code"],
+            ["Change one thing", "with vs without ontology\u00a0tools"],
+            ["Three runs each", "same answer every time?"],
+            ["Count the cost", "dollars, tokens, tool calls"],
+        ],
+        "caption": "Caveat: the ontology version's prompt also gains three sentences.",
+        "factual": True,
+        "notes": [
+            "About two minutes.",
+            "This is the part I most want you to take home. A demo that works once proves nothing. The agent here is "
+            "Claude Code, run from a script, one question at a time, on full MIMIC-IV, not the demo agents.",
+            "Start with the answer key: a gold answer per question, computed by me with SQL before scoring, and "
+            "corrected once, when an agent proved me wrong; that's two slides from now. Each run ends with one line "
+            "of JSON, the number or answerable: false, and run_eval.py checks it within a tolerance: exact for "
+            "simple counts, 1 or 2% for most others, a few tenths of a point for percentages. 29 questions, five of "
+            "them asked the way a clinician would, with the definition left open.",
+            "Then change one thing: m3's six tools, raw SQL included, against the same six plus seven ontology "
+            "meaning tools. Same model, same base prompt, same 30-turn budget. I'm a physicist; an experiment "
+            "changes one thing. Three runs each, because an agent that gives two answers to one question is telling "
+            "you something. And count the cost.",
+            "Admit your confound: the ontology version's prompt adds three sentences that announce the tools, call "
+            "them certified, and say look words up first. Any lift belongs to the tools and the note together.",
+            "The database ran on my laptop; the model is hosted, so query results went to Claude, through "
+            "{{CLAUDE_ROUTE}}. The ontology was certified on the open demo, so nothing credentialed reached NVIDIA.",
+            "- Say 'version', not 'arm'.",
+        ],
+        "sources": [EVAL, QUESTIONS, ["run_eval.py", REPO + "eval/run_eval.py"], MIMIC_FULL],
+    },
+    {
+        "id": "eval-found",
+        "layout": "claims",
+        "kicker": "Results · full MIMIC-IV",
+        "title": "The traps didn't trip it up. Vague questions did.",
+        "title_lines": ["The traps didn't trip it up.", "Vague questions did."],
+        "claims": [
+            ["No ontology, 24 clear: Opus 72/72, Haiku 71/72", "Haiku 35× cheaper"],
+            [
+                "5 vague: Opus 8/15, Haiku 6/15 matched ours",
+                "Later\u00a0stay\u00a022,261; same\u00a0admission\u00a06,942; 48\u00a0h:\u00a03,633",
+            ],
+            ["With the ontology: {{ONTOLOGY_ARM_HEADLINE}}", "Same model"],
+        ],
+        "factual": True,
+        "notes": [
+            "About two minutes.",
+            "First surprise: without the ontology, on the 24 clear questions, traps included, the agent was already "
+            "near perfect. Opus 5.5, the large model, got 72 of 72 runs, 24 questions times three; Haiku 5.5, the "
+            "small one, 71, once counting the mixed MICU/SICU unit as MICU. A frontier model already knows MIMIC: "
+            "its schema, documentation and mimic-code, the community's shared SQL, are public. Measure before you "
+            "build; I'd have bet on a big lift there, and lost. And Haiku cost $0.004 a run against Opus's $0.14, "
+            "about 35 times cheaper. Try the small model first.",
+            "Where it broke was the vague questions, asked the way a clinician would. The agents matched our house "
+            "definition 8 of 15 times for Opus, 6 of 15 for Haiku, and changed answers between runs. That's the "
+            "opening question: Opus said 6,942 once, later stays in the same admission, and 22,261 twice, any later "
+            "ICU stay. Ours, back within 48 hours, is 3,633. None of that SQL is wrong. The question was open.",
+            "With the ontology: {{ONTOLOGY_ARM_HEADLINE}}. A lift on the vague five means the agent used our "
+            "written-down definition; gold there is that same definition, so it shows consistency, not truth. No "
+            "lift means a strong model didn't need it; NVIDIA says as much: with one well-modelled source and fixed "
+            "questions, direct SQL may be enough. Either way, you only know because you measured.",
+            "- Say 'matched our definition', never 'accuracy', for the vague five. Gold there is a house choice, not "
+            "the truth.",
+            "- Fill {{ONTOLOGY_ARM_HEADLINE}} in four words or fewer, for example 'not run yet', 'no lift' or 'vague "
+            "14/15, clear unchanged', so the slide stays within 45 words and the line doesn't wrap. If it hasn't "
+            "run, say 'not run yet' plainly and drop the lift sentences.",
+            "- Where to check: these are aggregates from eval/results/report.md, kept on my laptop because it's "
+            "built from credentialed data; eval/README.md has the method.",
+            "- About minute 20.",
+        ],
+        "sources": [EVAL, MIMIC_FULL, NVIDIA_AO, RESULTS],
+    },
+    {
+        "id": "eval-me",
+        "layout": "process",
+        "kicker": "Results · my mistake",
+        "title": "The eval tested me too",
+        "steps": [
+            ["Certify", "blood-pressure drugs, on\u00a0100\u00a0patients"],
+            ["Evaluate", "agent without ontology, full\u00a0data"],
+            ["Surprise", "agent found two codes\u00a0I\u00a0missed"],
+            ["Fix", "one SQL line, one commit"],
+        ],
+        "caption": "Certify on a sample. Validate on the full data.",
+        "factual": True,
+        "notes": [
+            "About 50 seconds.",
+            "The eval tested me too. My certified vasopressor definition, the drugs that push blood pressure up, "
+            "listed the same five itemids as the widely copied mimic-code list. On full MIMIC-IV, the agent without "
+            "the ontology also counted phenylephrine under two newer itemids, 229630 and 229632. It was right; I was "
+            "wrong.",
+            "I'd certified on the 100-patient demo, where those two have no rows. The fix was one changed line of "
+            "SQL, commit 8b3bce6, and the demo count stayed at 52.",
+            "Certify on a sample, validate on the full data. Let the eval argue with you: it's the cheapest reviewer "
+            "you'll ever have.",
+            "- Say the two itemids aloud. Slow down here; people remember the speaker's own mistake.",
+        ],
+        "sources": [
+            DEFS,
+            EVAL,
+            ["commit 8b3bce6", "https://github.com/papagala/mcp-clinical-platform/commit/8b3bce6"],
+            ["github.com/MIT-LCP/mimic-code", "https://github.com/MIT-LCP/mimic-code"],
+        ],
+    },
+    {
+        "id": "this-week",
+        "layout": "claims",
+        "kicker": "Your turn",
+        "title": "Three things to try this week",
+        "claims": [
+            ["Run it: `make create`, `make ports`, `make ontology-seed`", "Then edit one agent's YAML"],
+            ["Write one definition; change it by pull request", "Not in a prompt"],
+            ["Five questions, gold answers, three runs each", "Measure before you build"],
+        ],
+        "factual": True,
         "notes": [
             "About 90 seconds.",
-            "Access is not understanding: a query that could reach every table still averaged LDH into lactate. So "
-            "start small. One file: change clinical meaning with a pull request, not in a prompt; a machine drafts "
-            "it, people sign it. One account: every agent gets its own identity, never your token. One gate: ground "
-            "first, and gate only what's left, because the gate checks the SQL is safe, not that it's right.",
-            "Reach decides what an agent can touch, the gate decides what it may do, and meaning decides what its "
-            "words refer to, reviewed like code. You don't need a new platform to start. You need one tool someone "
-            "else already built, NVIDIA's here, one file where the meaning lives, and a place to put the gate.",
-            "Two point four one. Thank you.",
-            "- Stop there and take questions. Over 28 minutes? Skip to the last line.",
-            "- MIMIC-IV demo numbers are for exploration only, never clinical decisions.",
+            "Five ideas in one breath. An agent is a model in a loop with tools. Tools come over MCP, and using "
+            "someone else's is configuration. A query can run cleanly and mean the wrong thing, so write the meaning "
+            "down: a machine drafts, people certify. Give agents their own identity and gate what matters. And "
+            "evaluate: gold answers, change one thing, three runs.",
+            "So, this week. One: clone the repo on the feat/auto-ontology branch, run make create, make ports and "
+            "make ontology-seed, then edit one agent's YAML and watch what changes. I tested it with 8 CPUs and 14 "
+            "GB for Docker or podman, so think a 16 GB laptop at least, an OpenAI key and a free NVIDIA one, and "
+            "about 40 minutes for the first build. Two: write down one definition and change it by pull request. "
+            "Three: five questions, gold answers, three runs each. Three needs no cluster, so start there on a "
+            "smaller laptop. You'll learn more from the disagreements than from the scores.",
+            "The MIMIC-IV demo is open; full MIMIC-IV needs CITI training and a PhysioNet data use agreement. Either "
+            "way, it's for learning, never for clinical decisions. Thank you.",
+            "- Clone command for the chat: git clone -b feat/auto-ontology "
+            "https://github.com/papagala/mcp-clinical-platform.git",
+            "- About minute 23. Stop there and take questions.",
         ],
-        "sources": [],
+        "sources": [CLONE, MIMIC, MIMIC_FULL, ["README: requirements", REPO + "README.md"]],
     },
 ]

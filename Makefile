@@ -7,6 +7,11 @@ CLUSTER  := mcp-clinical
 NS       := kagent
 GWNS     := agentgateway-system
 AONS     := auto-ontology
+# Auto Ontology 1.3.0's default chat model fails structured output on NVIDIA's
+# hosted API for long prompts (the top-level guided_json fix, NVIDIA PR #547,
+# landed after 1.3.0). These two pass; override in .env. Drop on the next image.
+AO_REASONING_MODEL     ?= nvidia/nemotron-3-ultra-550b-a55b
+AO_NON_REASONING_MODEL ?= nvidia/nemotron-3.5-super-vl-120b-a12b
 # Agent Substrate (opt-in) — gVisor actor image, must match the substrate chart version
 SUBSTRATE_VERSION := v0.0.6
 ATEOM_IMAGE       := ghcr.io/kagent-dev/substrate/ateom-gvisor:$(SUBSTRATE_VERSION)
@@ -184,6 +189,8 @@ _secrets:
 		PG_PW=$$(openssl rand -hex 16); \
 		kubectl create secret generic auto-ontology-secrets -n $(AONS) \
 			--from-literal=DEFAULT_MODELS_API_KEY="$$NV_KEY" \
+			--from-literal=REASONING_MODEL="$(AO_REASONING_MODEL)" \
+			--from-literal=NON_REASONING_MODEL="$(AO_NON_REASONING_MODEL)" \
 			--from-literal=AUTH_SECRET="$$(openssl rand -hex 24)" \
 			--from-literal=AUTO_ONTOLOGY_ADMIN_EMAIL=admin@mcp-clinical-platform.dev \
 			--from-literal=AUTO_ONTOLOGY_ADMIN_PASSWORD="$$(openssl rand -hex 12)" \

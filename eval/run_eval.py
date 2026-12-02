@@ -80,7 +80,10 @@ You also have a clinical ontology (tools named ontology_*): terms mapped onto
 these same tables, with descriptions and SQL definitions that were reviewed
 and certified. It was built on a 100-patient sample with the same schema, so
 it holds meaning, not data, and its SQL is written for SQLite — adapt it to
-DuckDB. Look clinical words up there before writing SQL.
+DuckDB. Look clinical words up there before writing SQL: search_terms matches
+term names (such as Patient, Hospital Admission, ICU Stay, Lab Event, ICU
+Infusion); check_answerable(question) returns the definitions relevant to a
+question.
 """
 
 

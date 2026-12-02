@@ -67,6 +67,16 @@ because m3 opens it read-write per query. The views point at the same Parquet.
 
 ## Data handling
 
+**The eval agent's own model sees full-MIMIC query results.** Both arms run on
+Claude through the operator's Claude Code route (the run logs show which:
+`provider` in each transcript's result event), so aggregates and any sample rows
+a tool returns go to that model. Running the eval on full MIMIC-IV is only
+allowed if that route is approved under your PhysioNet DUA; for the runs behind
+this repo's numbers, the operator confirmed it is. If yours isn't, run both arms
+on the open demo instead. What the design does guarantee is narrower: no
+credentialed row reaches NVIDIA's hosted models, because Auto Ontology only ever
+sees the demo.
+
 `eval/results/` (gold values, transcripts, scores) is gitignored and must stay
 that way: transcripts contain rows from a credentialed dataset. Only aggregate
 results, such as accuracy per arm, belong on a slide.
