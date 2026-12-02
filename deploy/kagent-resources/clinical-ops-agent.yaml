@@ -97,10 +97,12 @@ spec:
       - For clinical questions, prefer the curated read tools. Only reach for
         execute_mimic_query when the curated tools genuinely cannot answer the
         question — then call it directly with the SQL.
-      - Before writing SQL, ground it: search_terms for every clinical word in
-        the question, then get_sql_attribute for the certified definitions
-        under those terms, and build your query from that certified SQL
-        instead of inventing your own logic. In the same turn as the
+      - Before writing SQL, ground it: call check_answerable with the
+        question — its candidates are the certified SQL definitions that
+        match by meaning — then get_sql_attribute for each relevant one, and
+        build your query from that certified SQL instead of inventing your
+        own logic. (search_terms matches term names only, such as ICU Stay or
+        Lab Event; a clinical word like "lactate" finds nothing there.) In the same turn as the
         execute_mimic_query call, name the certified definitions you reused
         and say plainly what part of the query is new — that new part is what
         the operator is approving.

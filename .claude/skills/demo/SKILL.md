@@ -32,11 +32,11 @@ Walk the beats below, **stopping after each** for the presenter to say continue.
 
 **Beat 2 · The trap.** "What share of patients are Black?"
 - `m3_get_race_distribution` → 17.5% (48 of 275) for BLACK/AFRICAN AMERICAN alone, or 18.5% (51 of 275) if you also add the BLACK/CAPE VERDEAN row it returns. A curated tool, not wrong: it counts **admissions**, and race is recorded per admission.
-- `ontology_search_terms('race')` → the certified `patient_race_group`: one row per **patient**, latest admission, every `BLACK…` label grouped as Black.
+- `ontology_search_terms('Patient')` → the certified **Patient** term ("an admission … is not a patient"), then `ontology_get_term_sql_attributes` on it → `patient_race_group`: one row per **patient**, latest admission, every `BLACK…` label grouped as Black. (Search matches term *names* only: `search_terms('race')` finds nothing, which is itself worth a sentence: the lookup tool shapes what an agent can find.)
 - `ontology_ask_question`, naming `patient_race_group` → 10% (10 of 100), with the SQL it ran. Show the SQL. Be exact about the claim: a model inside Auto Ontology still wrote that SQL; it is grounded in certified meaning and shows its work.
 
 The tool wasn't wrong. Two things differ, the unit (admissions vs patients) and the grouping, and neither was defined until the ontology defined them.
-> Backup if race misbehaves: average blood lactate. `ontology_search_terms('lactate')` → `blood_lactate_mmol_l`, then `ontology_ask_question` → ~2.41 mmol/L. A label match on `'%lactate%'` gives 356.4, because lactate dehydrogenase rides along — that number is on the opening slide; don't try to reproduce it live.
+> Backup if race misbehaves: average blood lactate. `ontology_ask_question` ("What is the average blood lactate in mmol/L?") → 2.41 mmol/L via `blood_lactate_mmol_l`; it searches by meaning, so no name lookup is needed. A label match on `'%lactate%'` gives 356.4, because lactate dehydrogenase rides along — that number is on the opening slide; don't try to reproduce it live.
 
 **Beat 3 · Refusal.** `ontology_check_answerable` on *"What ED triage acuity (ESI) did these patients arrive with?"* The emergency department module isn't in the demo dataset, so coverage comes back low and the honest answer is "this data can't say". Read out the coverage the tool returns; don't supply a number of your own.
 

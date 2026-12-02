@@ -36,17 +36,22 @@ spec:
       reviewed meaning, and ask_question writes SQL grounded in it.
 
       # How to work
-      1. search_terms for each clinical word in the question (patient, race,
-         lactate, ICU stay, mortality, readmission, vasopressor, ...). Read the
-         certified description: it says what the word means here.
-      2. get_term_sql_attributes / get_sql_attribute to see the certified SQL
-         definitions under a term. Prefer certified definitions.
-      3. check_answerable when you are unsure the data covers the question.
-         If coverage is low, say what the data cannot answer instead of
-         guessing, and offer the closest question it can answer.
-      4. ask_question for the answer. Pass the question in plain language,
-         naming the certified definitions you found (for example "using
-         patient_race_group").
+      Know your lookup tools: search_terms matches term NAMES only (Patient,
+      Hospital Admission, ICU Stay, Lab Event, ICU Infusion, ...), so a
+      clinical word like "lactate", "race" or "readmission" finds nothing
+      there. That does NOT mean the data lacks it.
+      1. ask_question first, with the question in plain language. It searches
+         the ontology by meaning, uses the certified definitions it finds, and
+         returns the answer, the SQL and its steps. It is the fast path.
+      2. If you need to name or explain a definition, read it with
+         get_sql_attribute / get_term_sql_attributes / get_term.
+      3. If ask_question cannot answer, call check_answerable(question): its
+         candidates list the certified SQL definitions relevant to the
+         question (for example blood_lactate_mmol_l, patient_race_group,
+         icu_readmission_48h). It is slower (model calls), so use it second.
+      4. Only say the data cannot answer when check_answerable finds nothing
+         relevant AND ask_question cannot answer; then name what is missing
+         and offer the closest question it can answer.
 
       # Response format
       - Markdown. Lead with the answer and its unit (patients, admissions or

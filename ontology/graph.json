@@ -1,0 +1,2448 @@
+{
+ "source": "Auto Ontology 1.3.0 over the MIMIC-IV demo v2.2 (open, ODbL), via the agents' viewer account",
+ "terms": [
+  {
+   "id": "0b0341b1-ba8d-4ac5-95ef-96db4a82af5a",
+   "name": "Electronic Medication Administration Record",
+   "description": "Represents a single electronic medication administration record and its associated events.",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "hosp_emar"
+   ],
+   "columns": [
+    {
+     "name": "Administration Sequence",
+     "description": "emar_seq identifies the order sequence of medication administrations within a record and uses integer values.",
+     "certified": false
+    },
+    {
+     "name": "Chart Time",
+     "description": "charttime records the timestamp of a medication administration charting event.",
+     "certified": false
+    },
+    {
+     "name": "EMAR ID",
+     "description": "emar_id identifies the electronic medication administration record and follows a hyphenated alphanumeric format.",
+     "certified": false
+    },
+    {
+     "name": "enterProviderId",
+     "description": "enter_provider_id identifies the external entering party/provider and uses alphanumeric codes.",
+     "certified": false
+    },
+    {
+     "name": "Event Text",
+     "description": "event_txt describes the type of medication administration event.",
+     "certified": false
+    },
+    {
+     "name": "Medication",
+     "description": "medication identifies the name or formulation of the administered drug.",
+     "certified": false
+    },
+    {
+     "name": "poeId",
+     "description": "poe_id tracks specific order entries and follows a hyphenated alphanumeric format.",
+     "certified": false
+    },
+    {
+     "name": "Scheduled Time",
+     "description": "scheduletime represents the scheduled time for a medication administration event.",
+     "certified": false
+    },
+    {
+     "name": "Storage Time",
+     "description": "storetime records the time of a medication storage event.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 3
+  },
+  {
+   "id": "d3fe67a7-16a5-4815-8c08-a05f4ca54a47",
+   "name": "Encounter Clinical Field",
+   "description": "",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "hosp_poe_detail"
+   ],
+   "columns": [
+    {
+     "name": "Encounter ID",
+     "description": "poe_id: A unique patient encounter identifier composed of alphanumeric codes (format: 8-digit prefix hyphen 2-3 digit suffix) to link clinical records across the system.",
+     "certified": false
+    },
+    {
+     "name": "Field Name",
+     "description": "field_name: A label categorizing the context or type of a clinical data field, such as 'Tubes & Drains type' or 'Admit category'.",
+     "certified": false
+    },
+    {
+     "name": "Field Value",
+     "description": "field_value: A specific clinical outcome or status corresponding to a field_name, such as 'Admit to inpatient' or 'Discharge Now'.",
+     "certified": false
+    },
+    {
+     "name": "Sequence Order",
+     "description": "poe_seq: A sequential ordering number within a patient encounter indicating the order of clinical items with numeric values.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 1
+  },
+  {
+   "id": "a284760a-5278-43db-be80-979ec1329f03",
+   "name": "HCPCS Code",
+   "description": "",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "hosp_d_hcpcs"
+   ],
+   "columns": [
+    {
+     "name": "Category",
+     "description": "category assigns a numeric BIGINT classification to group HCPCS procedure records by type.",
+     "certified": false
+    },
+    {
+     "name": "Code",
+     "description": "code stores a unique alphanumeric HCPCS identifier for each healthcare procedure record.",
+     "certified": false
+    },
+    {
+     "name": "Long Description",
+     "description": "long_description provides detailed clinical narrative describing patient conditions or encounters in healthcare records.",
+     "certified": false
+    },
+    {
+     "name": "Short Description",
+     "description": "short_description holds concise clinical summaries or labels for HCPCS procedure records in healthcare data.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 0
+  },
+  {
+   "id": "1650902e-4388-4d3c-b9ba-32b5cd4ca864",
+   "name": "Health Measurement",
+   "description": "A single clinical measurement record documenting a patient's health metric at a point in time.",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "hosp_omr"
+   ],
+   "columns": [
+    {
+     "name": "Chart Date",
+     "description": "chartdate captures the exact date a clinical measurement was taken, anchoring the record to a specific point in time.",
+     "certified": false
+    },
+    {
+     "name": "Result Name",
+     "description": "result_name identifies the clinical metric and its unit format, such as Weight (Lbs) or BMI (kg/m2), specifying what is measured.",
+     "certified": false
+    },
+    {
+     "name": "Result Value",
+     "description": "result_value holds the numeric measurement result, such as 169.31, corresponding to the metric type defined in result_name.",
+     "certified": false
+    },
+    {
+     "name": "Sequence Number",
+     "description": "seq_num orders measurement records sequentially within a patient's chart or session, establishing the order of observations.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 1
+  },
+  {
+   "id": "410a6171-53d5-464a-85d6-9787fecd124b",
+   "name": "Hosp Drgcodes",
+   "description": "Core table storing Diagnosis-Related Group classifications and associated clinical metrics.",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "hosp_drgcodes"
+   ],
+   "columns": [
+    {
+     "name": "Description",
+     "description": "uses descriptive text such as HEART FAILURE or CRANIOTOMY EXCEPT FOR TRAUMA to summarize Diagnosis-Related Group patient conditions for reporting.",
+     "certified": false
+    },
+    {
+     "name": "DRG Code",
+     "description": "uses numeric BIGINT identifiers such as 720 or 166 to uniquely identify Diagnosis-Related Group categories for clinical reporting.",
+     "certified": false
+    },
+    {
+     "name": "DRG Type",
+     "description": "uses categorical codes HCFA or APR to classify patient cases into Diagnosis-Related Group types for healthcare reporting.",
+     "certified": false
+    },
+    {
+     "name": "Mortality Rate",
+     "description": "uses numeric scores in decimal format 1.0 to 4.0 to reflect patient outcome risk levels for Diagnosis-Related Group classifications.",
+     "certified": false
+    },
+    {
+     "name": "Severity Score",
+     "description": "uses numeric scores in decimal format 1.0 to 4.0 to indicate increasing clinical complexity for Diagnosis-Related Group cases.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 2
+  },
+  {
+   "id": "890f6b3a-b87a-488e-8cb1-4d11b8fa4197",
+   "name": "Hospital Admission",
+   "description": "One hospitalization, identified by hadm_id. A patient can have several. In-hospital death is hospital_expire_flag = 1; deathtime is set only for those deaths. patients.dod also records deaths up to a year after discharge, so it is not in-hospital mortality.",
+   "certified": {
+    "name": true,
+    "description": true
+   },
+   "tables": [
+    "hosp_admissions"
+   ],
+   "columns": [
+    {
+     "name": "Admission ID",
+     "description": "uniquely identifies a hospital admission encounter, stored as BIGINT and linking to associated clinical and administrative records.",
+     "certified": false
+    },
+    {
+     "name": "Admission Location",
+     "description": "indicates the source location where the patient was admitted as text, with values such as EMERGENCY ROOM or TRANSFER FROM HOSPITAL.",
+     "certified": false
+    },
+    {
+     "name": "Admission Time",
+     "description": "records the exact date and time of hospital admission as a DATETIME value.",
+     "certified": false
+    },
+    {
+     "name": "Admission Type",
+     "description": "categorizes the patient's admission method as text, with values such as EW EMER., OBSERVATION ADMIT, or SURGICAL SAME DAY ADMISSION.",
+     "certified": false
+    },
+    {
+     "name": "admitProviderId",
+     "description": "stores the unique identifier for the admitting provider as text, with sample values such as P41R5N and P3529J.",
+     "certified": false
+    },
+    {
+     "name": "Date Of Death",
+     "description": "records the date and time of in-hospital death, if applicable, as a DATETIME value.",
+     "certified": false
+    },
+    {
+     "name": "Discharge Location",
+     "description": "specifies the patient's destination or status after hospital stay as text, with values such as HOME, SKILLED NURSING FACILITY, or DIED.",
+     "certified": false
+    },
+    {
+     "name": "Discharge Time",
+     "description": "records the exact date and time of hospital discharge as a DATETIME value.",
+     "certified": false
+    },
+    {
+     "name": "ED Exit Time",
+     "description": "records the date and time of emergency department exit as a DATETIME value.",
+     "certified": false
+    },
+    {
+     "name": "ED Registration Time",
+     "description": "records the date and time of emergency department registration as a DATETIME value.",
+     "certified": false
+    },
+    {
+     "name": "hospitalExpireFlag",
+     "description": "is a binary BIGINT indicator (0 or 1) denoting in-hospital mortality, where 1 indicates death during the stay.",
+     "certified": false
+    },
+    {
+     "name": "Insurance",
+     "description": "denotes the patient's primary health coverage as text, with values such as Medicare, Medicaid, or Other.",
+     "certified": false
+    },
+    {
+     "name": "Language",
+     "description": "records the patient's preferred or spoken language as text, with values such as ENGLISH or an unknown indicator (?).",
+     "certified": false
+    },
+    {
+     "name": "Marital Status",
+     "description": "captures the patient's marital status as text, with values such as SINGLE, MARRIED, WIDOWED, or DIVORCED.",
+     "certified": false
+    },
+    {
+     "name": "Race",
+     "description": "records the patient's racial or ethnic classification as text, with values such as WHITE, BLACK/AFRICAN AMERICAN, or UNKNOWN.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [
+    {
+     "name": "in_hospital_mortality",
+     "description": "1 if the patient died during this hospitalization, else 0. Average it over admissions for an in-hospital mortality rate. Not patients.dod, which includes deaths after discharge.",
+     "expression": "SELECT hadm_id, hospital_expire_flag AS died_in_hospital FROM hosp_admissions",
+     "certified": true
+    }
+   ],
+   "related": 18
+  },
+  {
+   "id": "edb33f0f-8eb1-4602-b33d-be0d71c58486",
+   "name": "Hospital Diagnoses ICD",
+   "description": "A single entity representing hospital diagnosis records with ICD coding.",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "hosp_diagnoses_icd"
+   ],
+   "columns": [
+    {
+     "name": "ICD Code",
+     "description": "Captures an ICD diagnosis code as text, identifying specific medical conditions such as 4019 or 42731.",
+     "certified": false
+    },
+    {
+     "name": "ICD Version",
+     "description": "Documents the ICD coding system version as an integer (9 or 10), distinguishing between ICD-9 and ICD-10 standards.",
+     "certified": false
+    },
+    {
+     "name": "Sequence Number",
+     "description": "Denotes the positional sequence of a diagnosis within a hospital record, using integer values 1\u20135 to order clinical events.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 2
+  },
+  {
+   "id": "fbd6cc6b-7250-4fbb-83b6-7e044fd213bb",
+   "name": "Hospital HCPCS Event",
+   "description": "Relational table capturing HCPCS-coded medical service events within a hospital encounter context.",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "hosp_hcpcsevents"
+   ],
+   "columns": [
+    {
+     "name": "Chart Date",
+     "description": "chartdate: Records the calendar date of a hospital service encounter, capturing when clinical care was documented.",
+     "certified": false
+    },
+    {
+     "name": "HCPCS Code",
+     "description": "hcpcs_cd: Represents the alphanumeric HCPCS code identifying a billed medical service, such as G0378 or 99219.",
+     "certified": false
+    },
+    {
+     "name": "Sequence Number",
+     "description": "seq_num: Indicates the sequential position of a record within a hospital HCPCS event dataset, starting from 1.",
+     "certified": false
+    },
+    {
+     "name": "Short Description",
+     "description": "short_description: Provides a concise clinical category or body system label describing the nature of a medical service, such as 'Cardiovascular' or 'Digestive system'.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 2
+  },
+  {
+   "id": "a4bf91ab-5391-4452-9ad7-f5bb855f0a0c",
+   "name": "Hospital Microbiology Event",
+   "description": "A single clinical microbiology test event in a hospital setting, capturing specimen details, organism identification, and antibiotic susceptibility results.",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "hosp_microbiologyevents"
+   ],
+   "columns": [
+    {
+     "name": "Antibiotic Item ID",
+     "description": "The ab_itemid uniquely identifies each antibiotic agent using numeric codes such as 90006.0.",
+     "certified": false
+    },
+    {
+     "name": "Antibiotic Name",
+     "description": "The ab_name records the antibiotic agent name, such as ERYTHROMYCIN or VANCOMYCIN.",
+     "certified": false
+    },
+    {
+     "name": "Chart Date",
+     "description": "Records the date associated with clinical chart or record creation as a DATETIME stamp.",
+     "certified": false
+    },
+    {
+     "name": "Chart Time",
+     "description": "Records the time associated with clinical chart or record entry as a DATETIME stamp.",
+     "certified": false
+    },
+    {
+     "name": "Comments",
+     "description": "The comments field stores free-text clinical notes and observations, such as 'NO GROWTH.' or 'No MRSA isolated.'.",
+     "certified": false
+    },
+    {
+     "name": "Dilution Comparison",
+     "description": "The dilution_comparison indicates the susceptibility reporting comparison operator, such as <=, =, or =>.",
+     "certified": false
+    },
+    {
+     "name": "Dilution Text",
+     "description": "The dilution_text stores the textual antibiotic dilution strength, such as <=1 or <=0.25.",
+     "certified": false
+    },
+    {
+     "name": "Dilution Value",
+     "description": "The dilution_value holds the numeric antibiotic dilution concentration, such as 1.0 or 0.25.",
+     "certified": false
+    },
+    {
+     "name": "Interpretation",
+     "description": "The interpretation encodes the clinical susceptibility result, where S denotes Sensitive, R Resistant, and I Intermediate.",
+     "certified": false
+    },
+    {
+     "name": "Isolate Number",
+     "description": "Identifies the numeric identifier for a cultured isolate derived from the specimen as a BIGINT value with .0 decimal format.",
+     "certified": false
+    },
+    {
+     "name": "Microevent ID",
+     "description": "Identifies a unique clinical micro-event such as a specimen collection or test occurrence as a system-generated BIGINT identifier.",
+     "certified": false
+    },
+    {
+     "name": "Micro Specimen ID",
+     "description": "Identifies a unique micro-specimen sample within the clinical laboratory workflow as a BIGINT identifier.",
+     "certified": false
+    },
+    {
+     "name": "Order Provider ID",
+     "description": "Identifies the provider or system that requested or ordered the test or specimen as an alphanumeric TEXT code.",
+     "certified": false
+    },
+    {
+     "name": "Organism Item ID",
+     "description": "Identifies the organism or pathogen associated with the specimen culture as a BIGINT identifier.",
+     "certified": false
+    },
+    {
+     "name": "Organism Name",
+     "description": "Names the organism or pathogen identified from the specimen or culture as a TEXT label, including possible status values such as CANCELLED.",
+     "certified": false
+    },
+    {
+     "name": "Quantity",
+     "description": "The quantity field stores the free-text reported amount associated with the antibiotic susceptibility test result.",
+     "certified": false
+    },
+    {
+     "name": "Specimen Item ID",
+     "description": "Identifies a specific specimen item type or category in the laboratory system as a BIGINT identifier.",
+     "certified": false
+    },
+    {
+     "name": "Specimen Type Description",
+     "description": "Describes the type of clinical specimen collected such as blood culture or MRSA screen as a TEXT label.",
+     "certified": false
+    },
+    {
+     "name": "Store Date",
+     "description": "Records the date when the specimen or sample was stored in the laboratory repository as a DATETIME stamp.",
+     "certified": false
+    },
+    {
+     "name": "Store Time",
+     "description": "Records the time when the specimen or sample was stored in the laboratory repository as a DATETIME stamp.",
+     "certified": false
+    },
+    {
+     "name": "Test Item ID",
+     "description": "Identifies a specific clinical test or assay type within the testing system as a BIGINT identifier.",
+     "certified": false
+    },
+    {
+     "name": "Test Name",
+     "description": "Names the clinical test or assay performed on the specimen as a TEXT label.",
+     "certified": false
+    },
+    {
+     "name": "Test Sequence",
+     "description": "Indicates the sequential order of tests or procedures performed for a given micro-event as a BIGINT counter.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 2
+  },
+  {
+   "id": "d89a7248-740f-4a08-bc59-cffb9279405b",
+   "name": "Hospital Prescription",
+   "description": "Core prescription and medication administration data for hospital inpatients",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "hosp_prescriptions"
+   ],
+   "columns": [
+    {
+     "name": "dosesPer24Hrs",
+     "description": "doses_per_24_hrs indicates the number of doses per 24 hours as a whole-number value with .0 decimals, with samples 1.0, 2.0, 3.0, 0.0, and 4.0.",
+     "certified": false
+    },
+    {
+     "name": "doseUnitRx",
+     "description": "dose_unit_rx indicates the dose unit of measurement as a text value, with samples UNIT, mg, BAG, mL, and TAB.",
+     "certified": false
+    },
+    {
+     "name": "doseValRx",
+     "description": "dose_val_rx represents the prescribed dose amount as a textual numeric value, with samples including 1, 0, 81, 50, and 5.",
+     "certified": false
+    },
+    {
+     "name": "drug",
+     "description": "Records the specific medication or substance name administered to a patient.",
+     "certified": false
+    },
+    {
+     "name": "drugType",
+     "description": "Categorizes the medication's formulary role as main, base, or additive component.",
+     "certified": false
+    },
+    {
+     "name": "formRx",
+     "description": "Codes the physical administration form of the medication using administrative pharmacy codes.",
+     "certified": false
+    },
+    {
+     "name": "formularyDrugCd",
+     "description": "Provides the formulary system's alphanumeric code identifying the medication.",
+     "certified": false
+    },
+    {
+     "name": "formUnitDisp",
+     "description": "form_unit_disp specifies the medication form unit as a text value, with samples TAB, VIAL, BAG, mL, and PKT.",
+     "certified": false
+    },
+    {
+     "name": "formValDisp",
+     "description": "form_val_disp denotes the medication form code as a text value, with samples 1 and 0.",
+     "certified": false
+    },
+    {
+     "name": "gsn",
+     "description": "Provides the standardized generic substance name code for the medication's generic name.",
+     "certified": false
+    },
+    {
+     "name": "hadmId",
+     "description": "Links prescription records to a specific inpatient hospital admission stay.",
+     "certified": false
+    },
+    {
+     "name": "ndc",
+     "description": "Stores the National Drug Code as a numeric product identifier in floating-point big integer format.",
+     "certified": false
+    },
+    {
+     "name": "orderProviderId",
+     "description": "Identifies the clinician or system that originated the medication order using alphanumeric codes.",
+     "certified": false
+    },
+    {
+     "name": "pharmacyId",
+     "description": "Identifies the specific pharmacy or dispensing site where medication was provided.",
+     "certified": false
+    },
+    {
+     "name": "poeId",
+     "description": "Provides a unique textual order entry identifier combining patient and admission references with a hyphenated suffix format.",
+     "certified": false
+    },
+    {
+     "name": "poeSeq",
+     "description": "Records the sequential medication line number within a physician order entry using a floating-point big integer format.",
+     "certified": false
+    },
+    {
+     "name": "prodStrength",
+     "description": "Describes the medication's concentration, dosage form, and strength as recorded administratively.",
+     "certified": false
+    },
+    {
+     "name": "route",
+     "description": "route describes the administration route as a text value, with samples IV, SC, PO/NG, PO, and IH.",
+     "certified": false
+    },
+    {
+     "name": "starttime",
+     "description": "Captures the date and time when medication administration or record began.",
+     "certified": false
+    },
+    {
+     "name": "stoptime",
+     "description": "Captures the date and time when medication administration or record ended.",
+     "certified": false
+    },
+    {
+     "name": "subjectId",
+     "description": "Provides a unique numeric patient identifier across hospital encounters.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 0
+  },
+  {
+   "id": "109764ad-def8-4df1-ab28-858a17706b69",
+   "name": "Hospital Provider",
+   "description": "Relates to hospital/provider entities in the system.",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "hosp_provider"
+   ],
+   "columns": [
+    {
+     "name": "providerId",
+     "description": "provider_id is a text-based unique identifier that identifies each hospital provider in the system, using an alphanumeric format such as P003F3",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 0
+  },
+  {
+   "id": "9514970e-0336-454c-87c8-5c0b87173a07",
+   "name": "Hospital Service",
+   "description": "",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "hosp_services"
+   ],
+   "columns": [
+    {
+     "name": "Current Service",
+     "description": "The curr_service field captures the active service category code at the time of the transfer event, using values MED, CMED, SURG, OMED, or CSURG.",
+     "certified": false
+    },
+    {
+     "name": "Previous Service",
+     "description": "The prev_service field indicates the service category that existed prior to the current transfer event, using codes CMED, MED, SURG, OMED, or TRAUM.",
+     "certified": false
+    },
+    {
+     "name": "Transfer Time",
+     "description": "The transfertime field records the precise date and time of a patient transfer event, stored as a DATETIME value.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 2
+  },
+  {
+   "id": "f0bd9bfa-62dd-4cf6-ab56-c05fa4de3f6f",
+   "name": "ICD Diagnosis",
+   "description": "",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "hosp_d_icd_diagnoses"
+   ],
+   "columns": [
+    {
+     "name": "Clinical Description",
+     "description": "A full clinical textual description of the diagnosed condition, such as \"Infectious colitis, enteritis, and gastroenteritis\".",
+     "certified": false
+    },
+    {
+     "name": "ICD Code",
+     "description": "A variable-length alphanumeric ICD diagnostic code identifying specific disease entities, such as 0090 or 01160.",
+     "certified": false
+    },
+    {
+     "name": "ICD Version",
+     "description": "A numeric ICD coding system version identifier, where value 9 signifies the active version in use.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 0
+  },
+  {
+   "id": "d2e3f27d-b4ff-428d-9fe7-d9564b4960b1",
+   "name": "ICD Procedure",
+   "description": "",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "hosp_procedures_icd"
+   ],
+   "columns": [
+    {
+     "name": "Chart Date",
+     "description": "chartdate records the date a clinical chart or encounter was documented, stored as a DATE type value.",
+     "certified": false
+    },
+    {
+     "name": "ICD Code",
+     "description": "icd_code is a coded diagnosis or procedure identifier using TEXT, representing standardized ICD formats such as 02HV33Z or 3897.",
+     "certified": false
+    },
+    {
+     "name": "ICD Version",
+     "description": "icd_version is a BIGINT indicating the ICD coding system version, with values 9 or 10 representing the respective code set generation.",
+     "certified": false
+    },
+    {
+     "name": "Sequence Number",
+     "description": "seq_num is a sequential record identifier using BIGINT, assigning consecutive integers from 1 to 5 to order procedure records within a hospital encounter.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 2
+  },
+  {
+   "id": "b909a3d6-e89b-4b6d-b013-cf4609a6ad9b",
+   "name": "ICD Procedures",
+   "description": "",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "hosp_d_icd_procedures"
+   ],
+   "columns": [
+    {
+     "name": "ICD Code",
+     "description": "icd_code: Stores a text-based clinical procedure code identifying the specific intervention performed.",
+     "certified": false
+    },
+    {
+     "name": "ICD Version",
+     "description": "icd_version: Records the ICD system version as a numeric large integer for coding standardization.",
+     "certified": false
+    },
+    {
+     "name": "Procedure Title",
+     "description": "long_title: Provides a human-readable text description of the medical procedure or device performed.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 0
+  },
+  {
+   "id": "ef571495-3b19-4646-8491-317f836060f5",
+   "name": "ICU Caregiver",
+   "description": "Represents healthcare caregivers in an intensive care unit setting.",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "icu_caregiver"
+   ],
+   "columns": [
+    {
+     "name": "caregiverId",
+     "description": "caregiver_id is a 64-bit integer that uniquely identifies each healthcare caregiver in the intensive care unit, with sample values like 444, 1016, 1135, 1172, and 1353.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 0
+  },
+  {
+   "id": "a97b3311-45b7-4f2d-ac20-0490d15973d7",
+   "name": "ICU Chartevent",
+   "description": "A recorded clinical event from an ICU patient chart",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "icu_chartevents"
+   ],
+   "columns": [
+    {
+     "name": "caregiverId",
+     "description": "caregiver_id: uniquely identifies the caregiver who recorded the clinical event, stored as a 64-bit integer with values such as 79166 or 82315.",
+     "certified": false
+    },
+    {
+     "name": "Chart Time",
+     "description": "charttime: records the precise date and time a clinical event was captured in the chart timestamp field.",
+     "certified": false
+    },
+    {
+     "name": "Item ID",
+     "description": "itemid: uniquely identifies the medical test or device associated with the clinical event, represented by numeric values such as 220048 or 224650.",
+     "certified": false
+    },
+    {
+     "name": "Numeric Value",
+     "description": "valuenum: stores the numeric measurement value such as 4.0 or 6.0 representing the quantified clinical data.",
+     "certified": false
+    },
+    {
+     "name": "Store Time",
+     "description": "storetime: records the date and time the clinical event data was ingested into the database system.",
+     "certified": false
+    },
+    {
+     "name": "Unit Of Measure",
+     "description": "valueuom: specifies the unit of measure for the numeric clinical value such as mmHg, bpm, %, insp/min, or \u00b0C.",
+     "certified": false
+    },
+    {
+     "name": "Value",
+     "description": "value: captures the qualitative clinical observation result such as SR, Normal, Yes, PVC's, or None.",
+     "certified": false
+    },
+    {
+     "name": "Warning Flag",
+     "description": "warning: indicates an alert flag for the clinical measurement where 0 means no warning associated with the value.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 3
+  },
+  {
+   "id": "c4a279af-873e-4c10-b0ef-09fb39f0e172",
+   "name": "ICU Date Time Event",
+   "description": "Represents datetime events recorded in an ICU monitoring context.",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "icu_datetimeevents"
+   ],
+   "columns": [
+    {
+     "name": "caregiverId",
+     "description": "caregiver_id is a BIGINT used as a unique identifier for caregivers with samples 55302 and 72459, in the ICU datetime events table representing recorded events.",
+     "certified": false
+    },
+    {
+     "name": "Chart Time",
+     "description": "charttime is a DATETIME storing the timestamp when the associated chart entry was recorded, per column description.",
+     "certified": false
+    },
+    {
+     "name": "itemid",
+     "description": "itemid is a BIGINT used as a unique identifier for items with samples 224186 and 224187, in the ICU context.",
+     "certified": false
+    },
+    {
+     "name": "Observed Time",
+     "description": "value is a DATETIME holding a datetime value representing the observed time point for the record, as described.",
+     "certified": false
+    },
+    {
+     "name": "Store Time",
+     "description": "storetime is a DATETIME capturing when the data row was persisted to the system, as described.",
+     "certified": false
+    },
+    {
+     "name": "Value Unit",
+     "description": "valueuom is a TEXT specifying the datetime unit of measurement for the associated value, with samples Date and Date and Time.",
+     "certified": false
+    },
+    {
+     "name": "Warning Status",
+     "description": "warning is a BIGINT indicating a warning status where 0 represents no warning, with sample 0.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 3
+  },
+  {
+   "id": "0e309e6d-5510-4a9e-afd4-446bd124660c",
+   "name": "ICU Infusion",
+   "description": "One drug or fluid infusion during an ICU stay. Vasopressors are norepinephrine, epinephrine, phenylephrine, vasopressin and dopamine; dobutamine and milrinone are inotropes, not vasopressors.",
+   "certified": {
+    "name": true,
+    "description": true
+   },
+   "tables": [
+    "icu_inputevents"
+   ],
+   "columns": [
+    {
+     "name": "amount",
+     "description": "Records the administered volume or dosage as a decimal quantity in FLOAT format.",
+     "certified": false
+    },
+    {
+     "name": "amountuom",
+     "description": "Specifies the unit of measurement for the administered amount as ml, mg, dose, units, or mcg.",
+     "certified": false
+    },
+    {
+     "name": "caregiverId",
+     "description": "Identifies the treating caregiver via 64-bit integer ID, linking each ICU infusion event to responsible staff.",
+     "certified": false
+    },
+    {
+     "name": "continueinnextdept",
+     "description": "continueinnextdept tracks process continuation into the next department as a large integer, where 0 indicates no continuation.",
+     "certified": false
+    },
+    {
+     "name": "endtime",
+     "description": "Records the conclusion timestamp of the ICU infusion event in DATETIME format.",
+     "certified": false
+    },
+    {
+     "name": "isopenbag",
+     "description": "isopenbag records bag open status as a large integer, where 0 indicates a closed state.",
+     "certified": false
+    },
+    {
+     "name": "itemid",
+     "description": "Identifies the specific medical item or drug via 64-bit integer ID within the ICU infusion event.",
+     "certified": false
+    },
+    {
+     "name": "linkorderid",
+     "description": "References a related clinical order linked to the primary ICU order via 64-bit integer ID.",
+     "certified": false
+    },
+    {
+     "name": "ordercategorydescription",
+     "description": "Provides a descriptive category for the order type, such as Continuous Med, Drug Push, or Continuous IV.",
+     "certified": false
+    },
+    {
+     "name": "ordercategoryname",
+     "description": "Classifies the clinical order type using codes such as 01-Drips, 02-Fluids (Crystalloids), or 08-Antibiotics (IV).",
+     "certified": false
+    },
+    {
+     "name": "ordercomponenttypedescription",
+     "description": "Describes the component type within the clinical order, such as main parameter or mixed solution.",
+     "certified": false
+    },
+    {
+     "name": "orderid",
+     "description": "Identifies the clinical order linked to the ICU infusion event via 64-bit integer ID.",
+     "certified": false
+    },
+    {
+     "name": "originalamount",
+     "description": "originalamount records the initial dose or quantity as a floating-point number to represent the starting amount.",
+     "certified": false
+    },
+    {
+     "name": "originalrate",
+     "description": "originalrate stores the initial administration rate as a floating-point number to define the starting flow speed.",
+     "certified": false
+    },
+    {
+     "name": "patientweight",
+     "description": "patientweight records the patient's weight as a decimal number in clinical units to support dosage and monitoring calculations.",
+     "certified": false
+    },
+    {
+     "name": "rate",
+     "description": "Records the administration or flow speed as a decimal quantity in FLOAT format.",
+     "certified": false
+    },
+    {
+     "name": "rateuom",
+     "description": "Specifies the administration rate unit as mL/hour, mcg/kg/min, units/hour, mcg/hour, or mg/hour.",
+     "certified": false
+    },
+    {
+     "name": "secondaryordercategoryname",
+     "description": "Provides a secondary classification for the clinical order type using codes such as 02-Fluids (Crystalloids) or Additive (Crystalloid).",
+     "certified": false
+    },
+    {
+     "name": "starttime",
+     "description": "Records the commencement timestamp of the ICU infusion event in DATETIME format.",
+     "certified": false
+    },
+    {
+     "name": "statusdescription",
+     "description": "statusdescription captures the operational status of a process as text, including values like FinishedRunning, Stopped, or Bolus.",
+     "certified": false
+    },
+    {
+     "name": "storetime",
+     "description": "Records the medication storage or infusion duration timestamp in DATETIME format.",
+     "certified": false
+    },
+    {
+     "name": "totalamount",
+     "description": "totalamount records the total quantity or volume of a substance as a floating-point number to track administered amounts.",
+     "certified": false
+    },
+    {
+     "name": "totalamountuom",
+     "description": "totalamountuom specifies the unit of measure for totalamount as text, such as milliliters, to define quantity units.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [
+    {
+     "name": "vasopressor_stays",
+     "description": "ICU stays that received at least one vasopressor: norepinephrine 221906, epinephrine 221289, phenylephrine 221749 and its 50/250 and 200/250 concentrations 229630 and 229632, vasopressin 222315, dopamine 221662. The two newer phenylephrine items are missing from the widely copied five-item list.",
+     "expression": "SELECT DISTINCT stay_id FROM icu_inputevents WHERE itemid IN (221906, 221289, 221749, 229630, 229632, 222315, 221662)",
+     "certified": true
+    }
+   ],
+   "related": 3
+  },
+  {
+   "id": "0cc34ed0-374f-4dbb-872c-cb750f2b827d",
+   "name": "ICU Ingredient Events",
+   "description": "Clinical ingredient and event records for intensive care unit stays",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "icu_ingredientevents"
+   ],
+   "columns": [
+    {
+     "name": "Administered Amount",
+     "description": "amount records the quantified quantity of the clinical substance as a float value such as 49.999998807907104 indicating administered or ordered amounts.",
+     "certified": false
+    },
+    {
+     "name": "Administration Rate",
+     "description": "rate records the administration flow rate as a float value such as 50.0 indicating speed per unit time during the ICU event.",
+     "certified": false
+    },
+    {
+     "name": "Amount Unit Of Measure",
+     "description": "amountuom specifies the unit of measurement for the amount as text values such as ml, Kcal, or grams defining the measurement scale.",
+     "certified": false
+    },
+    {
+     "name": "caregiverId",
+     "description": "caregiver_id identifies the unique clinical staff member providing care during the ICU stay, using numeric values such as 39376 to track personnel involvement.",
+     "certified": false
+    },
+    {
+     "name": "Clinical Item ID",
+     "description": "itemid codes the unique clinical item or medication administered or ordered during the ICU stay, using numeric values such as 220490 to identify substances or interventions.",
+     "certified": false
+    },
+    {
+     "name": "Clinical Order ID",
+     "description": "orderid identifies the unique clinical order linked to the ICU ingredient event, using numeric values such as 3825233 to track treatment or intervention requests.",
+     "certified": false
+    },
+    {
+     "name": "Event End Time",
+     "description": "endtime records the end timestamp of the clinical event or order as a datetime value indicating when the activity concluded.",
+     "certified": false
+    },
+    {
+     "name": "Event Start Time",
+     "description": "starttime records the start timestamp of the clinical event or order as a datetime value indicating when the activity began.",
+     "certified": false
+    },
+    {
+     "name": "Hospital Admission ID",
+     "description": "hadm_id identifies the unique hospital admission linked to the ICU stay, using numeric values such as 27189241 to track inpatient encounters.",
+     "certified": false
+    },
+    {
+     "name": "ICU Stay ID",
+     "description": "stay_id identifies the unique ICU stay period for a patient, using numeric values such as 39711498 to track continuous critical care episodes.",
+     "certified": false
+    },
+    {
+     "name": "linkorderid",
+     "description": "linkorderid identifies the parent or related clinical order in the hierarchy, using numeric values such as 7284560 connecting associated clinical events.",
+     "certified": false
+    },
+    {
+     "name": "Original Amount",
+     "description": "originalamount captures the initial quantity of a clinical ingredient as a whole number (bigint), typically starting at 0, reflecting the prescribed dose for a patient stay.",
+     "certified": false
+    },
+    {
+     "name": "Original Rate",
+     "description": "originalrate records the infusion rate of a clinical ingredient as a FLOAT, with typical values such as 50.0, 100.0, 200.0, 250.0, or 1000.0, representing milliliters per hour for ICU patients.",
+     "certified": false
+    },
+    {
+     "name": "Patient Subject ID",
+     "description": "subject_id identifies the unique patient subject in the ICU, using numeric identifiers such as 10038999 to distinguish records.",
+     "certified": false
+    },
+    {
+     "name": "Rate Unit Of Measure",
+     "description": "rateuom specifies the unit of the administration rate as text values such as mL/hour or mcg/kg/min defining the rate's measurement standard.",
+     "certified": false
+    },
+    {
+     "name": "statusdescription",
+     "description": "statusdescription describes the current status of the clinical order or event as text values such as FinishedRunning, Stopped, or Paused indicating its state.",
+     "certified": false
+    },
+    {
+     "name": "Storage Time",
+     "description": "storetime records the timestamp when the event was stored in the system as a datetime value marking data entry or persistence time.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 0
+  },
+  {
+   "id": "364215ed-c668-4bba-805a-1905762e59de",
+   "name": "ICU Output Event",
+   "description": "Captures measured output events in an intensive care unit setting",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "icu_outputevents"
+   ],
+   "columns": [
+    {
+     "name": "caregiverId",
+     "description": "caregiver_id identifies the caregiver who recorded the ICU output event using a unique BIGINT identifier.",
+     "certified": false
+    },
+    {
+     "name": "Chart Time",
+     "description": "charttime records the DATETIME when the ICU output event was charted.",
+     "certified": false
+    },
+    {
+     "name": "Item ID",
+     "description": "itemid uniquely identifies the type of ICU output event being measured.",
+     "certified": false
+    },
+    {
+     "name": "Stored At",
+     "description": "storetime records the DATETIME when the ICU output event data was persisted to the database.",
+     "certified": false
+    },
+    {
+     "name": "Value",
+     "description": "value represents the measured numeric quantity of the ICU output event as a BIGINT.",
+     "certified": false
+    },
+    {
+     "name": "Value Unit Of Measurement",
+     "description": "valueuom specifies the unit of measurement for the ICU output event value such as 'ml'.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 3
+  },
+  {
+   "id": "084fb2ab-f1ba-4a6a-93e1-29507c0c2e41",
+   "name": "ICU Procedure Event",
+   "description": "Clinical procedure events recorded in an ICU setting",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "icu_procedureevents"
+   ],
+   "columns": [
+    {
+     "name": "Bag Status",
+     "description": "isopenbag indicates whether the medical bag associated with the ICU procedure is open (1) or closed (0).",
+     "certified": false
+    },
+    {
+     "name": "Caregiver ID",
+     "description": "caregiver_id identifies the nursing staff member responsible for each ICU procedure event.",
+     "certified": false
+    },
+    {
+     "name": "Continue To Next Department",
+     "description": "A flag indicating whether a procedure continues to the next department, where 0 signifies no continuation.",
+     "certified": false
+    },
+    {
+     "name": "End Time",
+     "description": "endtime records the exact clock time when an ICU clinical procedure or process concludes.",
+     "certified": false
+    },
+    {
+     "name": "Item ID",
+     "description": "itemid identifies the specific medical item or intervention associated with each ICU procedure event.",
+     "certified": false
+    },
+    {
+     "name": "Link Order ID",
+     "description": "linkorderid links related clinical orders to show hierarchical or sequential relationships between ICU procedures.",
+     "certified": false
+    },
+    {
+     "name": "Location",
+     "description": "location documents the anatomical or procedural site where the ICU procedure occurs, such as an artery, vein, or extremity.",
+     "certified": false
+    },
+    {
+     "name": "Location Category",
+     "description": "locationcategory categorizes the type of access or site for the ICU procedure, including peripheral, invasive venous, arterial, catheter, GU, or dialysis.",
+     "certified": false
+    },
+    {
+     "name": "Order Category Description",
+     "description": "ordercategorydescription provides a concise label for the type of ICU clinical order, such as continuous process or task.",
+     "certified": false
+    },
+    {
+     "name": "Order Category Name",
+     "description": "ordercategoryname labels the broad category of the ICU clinical order, such as peripheral lines, procedures, imaging, invasive lines, or ventilation.",
+     "certified": false
+    },
+    {
+     "name": "Order ID",
+     "description": "orderid uniquely identifies the clinical order that prompted each ICU procedure event.",
+     "certified": false
+    },
+    {
+     "name": "Original Amount",
+     "description": "A floating-point value representing the original monetary amount for a procedure, with sample values 1.0, 4.0, 3.0, 1332.0, and 273.0.",
+     "certified": false
+    },
+    {
+     "name": "Original Rate",
+     "description": "A whole number representing the original rate or flag for a procedure, where 1 and 0 denote distinct states.",
+     "certified": false
+    },
+    {
+     "name": "Patient Weight",
+     "description": "patientweight records the patient's body weight at the time of the ICU procedure event.",
+     "certified": false
+    },
+    {
+     "name": "Start Time",
+     "description": "starttime records the exact clock time when an ICU clinical procedure or process begins.",
+     "certified": false
+    },
+    {
+     "name": "Status Description",
+     "description": "A text field capturing the operational status of a procedure, with values FinishedRunning, Stopped, or Paused.",
+     "certified": false
+    },
+    {
+     "name": "Storage Time",
+     "description": "storetime captures the timestamp indicating when a medical sample or item was stored in the ICU.",
+     "certified": false
+    },
+    {
+     "name": "Unit Of Measurement",
+     "description": "valueuom specifies the unit of measurement for the procedure value, such as minutes, hours, days, or None.",
+     "certified": false
+    },
+    {
+     "name": "Value",
+     "description": "value stores the numeric measurement or result recorded for an ICU procedure, expressed as a floating-point number.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 3
+  },
+  {
+   "id": "3c8957c7-e9a5-42f8-a0ba-c6cf396907de",
+   "name": "ICU Stay",
+   "description": "One continuous ICU stay, identified by stay_id. A hospital admission can contain several. Length of stay is the los column, in fractional DAYS. Never compute outtime - intime: in SQLite that subtracts strings and returns a meaningless number (about 0.01) instead of an error.",
+   "certified": {
+    "name": true,
+    "description": true
+   },
+   "tables": [
+    "icu_icustays"
+   ],
+   "columns": [
+    {
+     "name": "Admission Time",
+     "description": "A datetime timestamp recording when a patient was admitted to the ICU, marking the start of the ICU stay.",
+     "certified": false
+    },
+    {
+     "name": "Discharge Time",
+     "description": "A datetime timestamp recording when a patient was discharged from the ICU, marking the end of the ICU stay.",
+     "certified": false
+    },
+    {
+     "name": "First Care Unit",
+     "description": "A text label denoting the initial ICU unit type, with values such as MICU, SICU, or TSICU reflecting clinical specialties.",
+     "certified": false
+    },
+    {
+     "name": "Last Care Unit",
+     "description": "A text label indicating the final ICU unit type, with values such as MICU, SICU, or TSICU reflecting the classification at discharge.",
+     "certified": false
+    },
+    {
+     "name": "Length Of Stay",
+     "description": "A floating-point number representing the ICU length of stay in days, with decimal values indicating precise duration between admission and discharge.",
+     "certified": false
+    },
+    {
+     "name": "Stay ID",
+     "description": "A unique 64-bit integer identifier for an ICU stay, where values in the millions represent individual patient admission records linking to clinical event records.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [
+    {
+     "name": "first_day_max_lactate",
+     "description": "Highest blood lactate (mmol/L) in the first 24 hours after ICU admission. Joined on subject_id plus the time window, because lab rows can have no hadm_id.",
+     "expression": "SELECT s.stay_id, MAX(l.valuenum) AS lactate_max_day1 FROM icu_icustays s JOIN hosp_labevents l ON l.subject_id = s.subject_id AND l.itemid IN (50813, 52442, 53154) AND l.valuenum IS NOT NULL AND julianday(l.charttime) BETWEEN julianday(s.intime) AND julianday(s.intime) + 1 GROUP BY s.stay_id",
+     "certified": true
+    },
+    {
+     "name": "hyperlactatemia_day1",
+     "description": "ICU stays whose first-day blood lactate exceeded 2 mmol/L, the threshold used in the Sepsis-3 septic shock definition.",
+     "expression": "SELECT * FROM icu_icustays s WHERE EXISTS (SELECT 1 FROM hosp_labevents l WHERE l.subject_id = s.subject_id AND l.itemid IN (50813, 52442, 53154) AND l.valuenum > 2 AND julianday(l.charttime) BETWEEN julianday(s.intime) AND julianday(s.intime) + 1)",
+     "certified": true
+    },
+    {
+     "name": "icu_length_of_stay_days",
+     "description": "ICU length of stay in fractional days, from los. Multiply by 24 for hours. Per stay, not per admission or patient.",
+     "expression": "SELECT stay_id, los AS icu_los_days FROM icu_icustays",
+     "certified": true
+    },
+    {
+     "name": "icu_readmission_48h",
+     "description": "1 if the same patient returned to an ICU within 48 hours of this stay's ICU discharge. The window is a choice: 48 hours is certified here; 72 hours or 30 days give different counts.",
+     "expression": "SELECT s.stay_id, EXISTS (SELECT 1 FROM icu_icustays n WHERE n.subject_id = s.subject_id AND n.intime > s.outtime AND (julianday(n.intime) - julianday(s.outtime)) * 24 <= 48) AS readmitted_48h FROM icu_icustays s",
+     "certified": true
+    }
+   ],
+   "related": 7
+  },
+  {
+   "id": "22591103-d6d6-4b4c-974c-9e36febb53ef",
+   "name": "Lab Event",
+   "description": "One laboratory measurement. Identify a test by itemid, never by label: a label search for \"lactate\" also returns lactate dehydrogenase (LDH, itemid 50954, IU/L). hadm_id is empty on some rows, so join to ICU stays on subject_id and time.",
+   "certified": {
+    "name": true,
+    "description": true
+   },
+   "tables": [
+    "hosp_labevents"
+   ],
+   "columns": [
+    {
+     "name": "Chart Time",
+     "description": "Datetime when the laboratory test result was charted, recorded in system datetime format.",
+     "certified": false
+    },
+    {
+     "name": "Comments",
+     "description": "Free-text notes or clinical commentary providing additional context about the laboratory test result.",
+     "certified": false
+    },
+    {
+     "name": "Lab Event ID",
+     "description": "Unique numeric identifier for a laboratory test event.",
+     "certified": false
+    },
+    {
+     "name": "Numeric Value",
+     "description": "Numeric value of the laboratory test result, expressed as a floating-point number.",
+     "certified": false
+    },
+    {
+     "name": "orderProviderId",
+     "description": "Alphanumeric code identifying the provider who ordered the laboratory test.",
+     "certified": false
+    },
+    {
+     "name": "Reference Range Lower",
+     "description": "Lower bound of the reference range for the laboratory test result.",
+     "certified": false
+    },
+    {
+     "name": "Reference Range Upper",
+     "description": "Upper bound of the reference range for the laboratory test result.",
+     "certified": false
+    },
+    {
+     "name": "Result Flag",
+     "description": "Status flag indicating the clinical significance of the laboratory test result.",
+     "certified": false
+    },
+    {
+     "name": "specimenId",
+     "description": "Unique numeric identifier for a laboratory specimen.",
+     "certified": false
+    },
+    {
+     "name": "Store Time",
+     "description": "Datetime when the laboratory sample was stored, recorded in system datetime format.",
+     "certified": false
+    },
+    {
+     "name": "Test Value",
+     "description": "Textual representation of the laboratory test result value, including raw measurements and null placeholders.",
+     "certified": false
+    },
+    {
+     "name": "Unit Of Measurement",
+     "description": "Unit of measurement associated with the laboratory test result value.",
+     "certified": false
+    },
+    {
+     "name": "Urgency Priority",
+     "description": "Urgency classification indicating how quickly the laboratory test result requires attention.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [
+    {
+     "name": "blood_lactate_mmol_l",
+     "description": "Blood lactate in mmol/L (itemids 50813, 52442, 53154). LIKE '%lactate%' also matches three lactate dehydrogenase (LDH) tests: 679 rows in IU/L that all read above 2 and drag the average from 2.41 to 356.4.",
+     "expression": "SELECT subject_id, hadm_id, charttime, valuenum AS lactate_mmol_l FROM hosp_labevents WHERE itemid IN (50813, 52442, 53154) AND valuenum IS NOT NULL AND valuenum <= 10000",
+     "certified": true
+    }
+   ],
+   "related": 3
+  },
+  {
+   "id": "0641e91f-619c-4fb5-92a8-9eb228d7c00d",
+   "name": "Laboratory Test Item",
+   "description": "Represents a single laboratory test or biomarker order within a hospital information system.",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "hosp_d_labitems"
+   ],
+   "columns": [
+    {
+     "name": "Specimen Fluid",
+     "description": "fluid: a text field specifying specimen fluid type in the Laboratory Test Item system, with permitted values Blood, Urine, Other Body Fluid, Stool, Cerebrospinal Fluid.",
+     "certified": false
+    },
+    {
+     "name": "Test Analyte",
+     "description": "label: a text string denoting the analyte or biomarker name within the Laboratory Test Item framework, e.g., Alpha-1, Beta, Clostrid.",
+     "certified": false
+    },
+    {
+     "name": "Test Category",
+     "description": "category: a text descriptor assigning each test to a clinical category like Chemistry, Hematology, or Blood Gas within the Laboratory Test Item context.",
+     "certified": false
+    },
+    {
+     "name": "Test ID",
+     "description": "itemid: a BIGINT numeric code in the Laboratory Test Item domain uniquely identifying each lab test order, such as 50808, and referencing its linked lab event.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 3
+  },
+  {
+   "id": "4923709b-cd9a-4d7b-9841-c8df26edcf09",
+   "name": "Medical Parameter",
+   "description": "",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "icu_d_items"
+   ],
+   "columns": [
+    {
+     "name": "Abbreviation",
+     "description": "Provides a concise shorthand code representing the medical parameter's identity.",
+     "certified": false
+    },
+    {
+     "name": "Clinical Category",
+     "description": "Classifies the medical parameter into a clinical domain or category for grouping and reporting.",
+     "certified": false
+    },
+    {
+     "name": "Data Type",
+     "description": "Defines the data format or input type for the medical parameter's value, such as Text, Numeric, or Checkbox.",
+     "certified": false
+    },
+    {
+     "name": "Item ID",
+     "description": "Identifies a unique medical data record using a 64-bit integer code.",
+     "certified": false
+    },
+    {
+     "name": "Lower Normal Value",
+     "description": "Specifies the lower threshold of the normal reference range using a 64-bit integer value.",
+     "certified": false
+    },
+    {
+     "name": "Parameter Label",
+     "description": "Provides a human-readable name describing the medical parameter's purpose or type.",
+     "certified": false
+    },
+    {
+     "name": "Target Data Source",
+     "description": "Specifies the originating data system or table where the medical parameter's raw data resides.",
+     "certified": false
+    },
+    {
+     "name": "Unit Name",
+     "description": "Indicates the unit of measurement for the medical parameter's value.",
+     "certified": false
+    },
+    {
+     "name": "Upper Normal Value",
+     "description": "Specifies the upper threshold of the normal reference range as a floating-point number value.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 0
+  },
+  {
+   "id": "e9534720-57e1-446e-8fa7-cf02442b6325",
+   "name": "Medication Administration Record",
+   "description": "Detail of electronic medication administration events in a hospital setting",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "hosp_emar_detail"
+   ],
+   "columns": [
+    {
+     "name": "Administration Sequence",
+     "description": "EMAR sequence orders medication administrations within a single record, using integer values such as 38 to indicate sequential dosing events.",
+     "certified": false
+    },
+    {
+     "name": "Administration Type",
+     "description": "Administration type specifies the method of drug delivery, using text values such as 'IV Infusion' and 'Insulin SC Sliding Scale' to describe delivery approach.",
+     "certified": false
+    },
+    {
+     "name": "Barcode Type",
+     "description": "Barcode type categorizes the scanned barcode type for medication administration, using text values such as 'bc', 'pmto', 'tpn', 'if', 'iv' to classify categories.",
+     "certified": false
+    },
+    {
+     "name": "Completion Interval",
+     "description": "defines the timeframe or condition (e.g., within 1 hour or PRN) for infusion completion.",
+     "certified": false
+    },
+    {
+     "name": "Continued Infusion In Other Location",
+     "description": "indicates if an infusion is continuing at a different location (Y for yes).",
+     "certified": false
+    },
+    {
+     "name": "Dose Due",
+     "description": "Dose due represents the prescribed amount of medication to be delivered, using text values such as '1', '3', '500' to show the ordered quantity.",
+     "certified": false
+    },
+    {
+     "name": "Dose Due Unit",
+     "description": "Dose due unit specifies the measurement unit for the prescribed dose, using text values such as 'Units', 'mcg/kg/min', 'mg/hr' to define quantification.",
+     "certified": false
+    },
+    {
+     "name": "Dose Given",
+     "description": "Dose given records the actual amount of medication administered, using text values such as '1', '3', '500' to reflect given quantities.",
+     "certified": false
+    },
+    {
+     "name": "Dose Given Unit",
+     "description": "Dose given unit indicates the measurement unit for the administered dose, using text values such as 'mg', 'mL', 'Units' to describe the delivery unit.",
+     "certified": false
+    },
+    {
+     "name": "Dose Not Given",
+     "description": "Complete dose not given indicates whether the full prescribed dose was administered, using binary text values 'No' or 'Yes' to reflect compliance status.",
+     "certified": false
+    },
+    {
+     "name": "Field Ordinal Position",
+     "description": "Parent field ordinal denotes the position of a field within a parent data structure, using decimal values such as 1.1 to identify the first sub-field.",
+     "certified": false
+    },
+    {
+     "name": "Infusion Complete",
+     "description": "indicates infusion completion status (Y for yes, N for no).",
+     "certified": false
+    },
+    {
+     "name": "Infusion Rate",
+     "description": "records the current infusion rate as a numeric value (e.g., 66.7 mL/hr or units/hr).",
+     "certified": false
+    },
+    {
+     "name": "Infusion Rate Adjustment",
+     "description": "documents the reason for an infusion rate change (e.g., No Change, Increase, or Rate Changed).",
+     "certified": false
+    },
+    {
+     "name": "Infusion Rate Adjustment Amount",
+     "description": "stores the whole-number amount of infusion rate adjustment.",
+     "certified": false
+    },
+    {
+     "name": "Infusion Rate Unit",
+     "description": "specifies the infusion rate unit of measurement (e.g., mcg/kg/min or mL/hr) per clinical convention.",
+     "certified": false
+    },
+    {
+     "name": "Medication Administration Record ID",
+     "description": "EMAR ID identifies a specific medication administration record entry, using hyphenated numeric-format values like 10037928-18 to denote tracked dose events.",
+     "certified": false
+    },
+    {
+     "name": "New IV Bag Hung",
+     "description": "flags whether a new intravenous bag has been hung (Y for yes).",
+     "certified": false
+    },
+    {
+     "name": "Non Formulary Visual Verification",
+     "description": "non_formulary_visual_verification uses Y to indicate visual verification for non-formulary medication.",
+     "certified": false
+    },
+    {
+     "name": "Patient ID",
+     "description": "Subject ID uniquely identifies a patient within the electronic medical record, using numeric values such as 10039708 to distinguish individual subjects.",
+     "certified": false
+    },
+    {
+     "name": "Pharmacy ID",
+     "description": "Pharmacy ID identifies the dispensing location or system, using numeric values such as 77148582.0 to represent specific pharmacy units.",
+     "certified": false
+    },
+    {
+     "name": "Prior Infusion Rate",
+     "description": "records the previous infusion rate as a numeric value (e.g., 66.7).",
+     "certified": false
+    },
+    {
+     "name": "Product Amount Given",
+     "description": "Product amount given captures the total volume or weight of product delivered, using numeric values such as 100.0, 250.0, 500.0 to represent administered amounts.",
+     "certified": false
+    },
+    {
+     "name": "Product Code",
+     "description": "identifies the unique alphanumeric code for a medical product.",
+     "certified": false
+    },
+    {
+     "name": "Product Description",
+     "description": "captures the free-text drug details including name, dosage, and formulation (e.g., vancomycin 125mg).",
+     "certified": false
+    },
+    {
+     "name": "Product Description Other",
+     "description": "provides alternative drug descriptions, such as insulin variants (e.g., Insulin - Insulin Humalog).",
+     "certified": false
+    },
+    {
+     "name": "Product Unit",
+     "description": "denotes the volume unit (e.g., mL) for medical products administered.",
+     "certified": false
+    },
+    {
+     "name": "Reason For No Barcode",
+     "description": "Reason for no barcode documents the cause when a barcode cannot be used, using text values such as 'Given in O.R. Holding' and 'Barcode Damaged' to explain circumstances.",
+     "certified": false
+    },
+    {
+     "name": "Restart Interval",
+     "description": "specifies the time or condition (e.g., within 30 minutes or PRN) for restarting an infusion.",
+     "certified": false
+    },
+    {
+     "name": "Route",
+     "description": "records the administration method (e.g., PO oral or IM intramuscular) for a medical product.",
+     "certified": false
+    },
+    {
+     "name": "Side",
+     "description": "side indicates the anatomical side for medication administration.",
+     "certified": false
+    },
+    {
+     "name": "Site",
+     "description": "site specifies the administration location for the medication.",
+     "certified": false
+    },
+    {
+     "name": "Will Remainder Of Dose Be Given",
+     "description": "Will remainder of dose be given notes whether the remaining portion will be administered later, using binary text values 'No' or 'Yes' to indicate future intent.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 0
+  },
+  {
+   "id": "4a7342a2-4d1b-46dd-ac01-3b8a527a506a",
+   "name": "Medication Order",
+   "description": "Hospital pharmacy medication dispensing and administration records",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "hosp_pharmacy"
+   ],
+   "columns": [
+    {
+     "name": "Administration Route",
+     "description": "Specifies the administration route for a medication, using text codes such as PO/NG, SC, PO, IV, and TP.",
+     "certified": false
+    },
+    {
+     "name": "Basal Rate",
+     "description": "basal_rate captures the continuous basal insulin delivery rate in units per hour as recorded by floating-point pump settings",
+     "certified": false
+    },
+    {
+     "name": "Dispensation Method",
+     "description": "dispensation identifies the distribution method or source of the medication such as Omnicell, Floor Stock Item, OmniCell, Bulk Item, or IV MED",
+     "certified": false
+    },
+    {
+     "name": "Dispensing Schedule",
+     "description": "Represents the dispensing schedule code, using numeric values such as 08, 20, 22, 21, 13, and 0 to indicate timing.",
+     "certified": false
+    },
+    {
+     "name": "dosesPer24Hrs",
+     "description": "doses_per_24_hrs records the total count of insulin doses administered within 24 hours as an integer value such as 2.0, 1.0, or 0.0",
+     "certified": false
+    },
+    {
+     "name": "Dosing Frequency",
+     "description": "Describes the dosing frequency of a medication, using text codes such as BID, HS, 1X, 2X, and X1 to indicate administration schedule.",
+     "certified": false
+    },
+    {
+     "name": "Duration",
+     "description": "duration tracks the length of a treatment period in time units as an integer value such as 1.0, 2.0, or 24.0",
+     "certified": false
+    },
+    {
+     "name": "Duration Interval",
+     "description": "duration_interval specifies the time unit for duration using categorical labels Ongoing, Doses, Days, Hours, or Weeks",
+     "certified": false
+    },
+    {
+     "name": "Enter Time",
+     "description": "Records the date and time a medication order was entered into the system, captured in standard datetime format.",
+     "certified": false
+    },
+    {
+     "name": "Expiration Date",
+     "description": "expirationdate stores the calendar date when the medication or supply expires as a text string",
+     "certified": false
+    },
+    {
+     "name": "Expiration Unit",
+     "description": "expiration_unit denotes the time unit for expiration using categorical labels Hours, Days, or \"Enter on Label\"",
+     "certified": false
+    },
+    {
+     "name": "Expiration Value",
+     "description": "expiration_value holds the numeric expiration threshold indicating quantity before expiry as a BIGINT value such as 36.0 or 365.0",
+     "certified": false
+    },
+    {
+     "name": "Fill Quantity",
+     "description": "fill_quantity represents the amount of medication dispensed or administered as a text value reflecting volume or count",
+     "certified": false
+    },
+    {
+     "name": "Infusion Type",
+     "description": "Indicates the infusion category, using text codes such as B, N, C, and R to classify infusion type.",
+     "certified": false
+    },
+    {
+     "name": "Lockout Interval",
+     "description": "Denotes the lockout interval for infusion pump safety using numeric values.",
+     "certified": false
+    },
+    {
+     "name": "Medication Name",
+     "description": "Identifies the specific medication administered, using text names such as Insulin, Docusate Sodium, and Metoprolol Tartrate.",
+     "certified": false
+    },
+    {
+     "name": "One Hour Max",
+     "description": "one_hr_max records the maximum insulin delivery rate over any one-hour period as a floating-point peak value",
+     "certified": false
+    },
+    {
+     "name": "Order Status",
+     "description": "Indicates the current state of a medication order, using text values such as Discontinued, Expired, or Inactive due to a change order.",
+     "certified": false
+    },
+    {
+     "name": "Pharmacy ID",
+     "description": "Serves as a unique business identifier for hospital pharmacy dispensing records, using numeric IDs such as 24340150 and linking each record to its administration system.",
+     "certified": false
+    },
+    {
+     "name": "Procedure Type",
+     "description": "Denotes the procedure type for medication delivery, using codes such as Unit Dose, TPN, and IV Piggyback to specify administration method.",
+     "certified": false
+    },
+    {
+     "name": "Provider Order Entry ID",
+     "description": "Functions as a provider order entry identifier in text format, using structured codes such as 10004720-144 to uniquely identify clinical orders.",
+     "certified": false
+    },
+    {
+     "name": "Sliding Scale",
+     "description": "Specifies whether a sliding scale adjustment applies, using binary text values Y or N to flag clinical adjustment needs.",
+     "certified": false
+    },
+    {
+     "name": "Start Time",
+     "description": "Records the exact date and time a medication order or infusion begins, captured in standard datetime format.",
+     "certified": false
+    },
+    {
+     "name": "Stop Time",
+     "description": "Records the exact date and time a medication order or infusion ends, captured in standard datetime format.",
+     "certified": false
+    },
+    {
+     "name": "Verified Time",
+     "description": "Records the date and time a medication order was verified, captured in standard datetime format.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 3
+  },
+  {
+   "id": "c59e7c47-0ae8-4da8-8356-e061e5c05061",
+   "name": "Patient",
+   "description": "One person, identified by subject_id. Count patients with COUNT(DISTINCT subject_id): an admission (hadm_id) or an ICU stay (stay_id) is not a patient. This dataset holds 100 patients with 275 admissions and 140 ICU stays. anchor_age 91 means \"over 89\", and years are shifted for de-identification (2110-2201 are not calendar years).",
+   "certified": {
+    "name": true,
+    "description": true
+   },
+   "tables": [
+    "hosp_patients"
+   ],
+   "columns": [
+    {
+     "name": "Anchor Age",
+     "description": "anchor_age records the subject's age at the anchor date as a BIGINT value, with samples such as 63 indicating individual age measurements",
+     "certified": false
+    },
+    {
+     "name": "Anchor Year",
+     "description": "anchor_year stores the numeric anchor year as a BIGINT value, with samples such as 2137 representing distinct year entries for the patient cohort",
+     "certified": false
+    },
+    {
+     "name": "Anchor Year Group",
+     "description": "anchor_year_group groups subjects into temporal year-range cohorts, with TEXT values like '2014 - 2016' denoting distinct temporal bands",
+     "certified": false
+    },
+    {
+     "name": "Date Of Death",
+     "description": "dod records the date of death for each subject using a DATE type, storing mortality timestamps",
+     "certified": false
+    },
+    {
+     "name": "Gender",
+     "description": "gender records the subject's sex as M or F, representing male and female categories within the patient record",
+     "certified": false
+    },
+    {
+     "name": "Subject ID",
+     "description": "subject_id uniquely identifies each research participant using a BIGINT code, with values like 10014729 distinguishing records across admissions, diagnoses, procedures, and emergency visits",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [
+    {
+     "name": "patient_race_group",
+     "description": "Race per PATIENT, not per admission. Race is recorded on every admission and can differ between them, so this takes each patient's most recent admission and rolls the 14 raw values up into Black, Hispanic, White, Asian, Other and Unknown. Use it for any \"share of patients\" question; counting hosp_admissions rows answers a different question.",
+     "expression": "SELECT subject_id, CASE WHEN race LIKE 'BLACK%' THEN 'Black' WHEN race LIKE 'HISPANIC%' OR race LIKE 'SOUTH AMERICAN%' THEN 'Hispanic' WHEN race LIKE 'WHITE%' OR race = 'PORTUGUESE' THEN 'White' WHEN race LIKE 'ASIAN%' THEN 'Asian' WHEN race IN ('UNKNOWN', 'UNABLE TO OBTAIN', 'PATIENT DECLINED TO ANSWER') THEN 'Unknown' ELSE 'Other' END AS race_group FROM hosp_admissions a WHERE admittime = (SELECT MAX(admittime) FROM hosp_admissions b WHERE b.subject_id = a.subject_id)",
+     "certified": true
+    }
+   ],
+   "related": 20
+  },
+  {
+   "id": "3d8fcc92-358a-4b4f-abb3-b2c8bdd80774",
+   "name": "Patient Transfer",
+   "description": "Core entity representing a patient transfer event in a hospital setting.",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "hosp_transfers"
+   ],
+   "columns": [
+    {
+     "name": "Care Unit",
+     "description": "A textual unit name (e.g., Emergency Department, Medicine, Med/Surg, Transplant, Neurology) specifying the care location of the patient transfer.",
+     "certified": false
+    },
+    {
+     "name": "End Time",
+     "description": "A DATETIME timestamp recording the end of the patient transfer event.",
+     "certified": false
+    },
+    {
+     "name": "Event Type",
+     "description": "A textual category (transfer, discharge, admit, or ED) classifying the patient transfer event type.",
+     "certified": false
+    },
+    {
+     "name": "Start Time",
+     "description": "A DATETIME timestamp recording the start of the patient transfer event.",
+     "certified": false
+    },
+    {
+     "name": "Transfer ID",
+     "description": "A numeric identifier (BIGINT) uniquely recording each patient transfer event.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 2
+  },
+  {
+   "id": "7ed1d768-cc9e-48b6-9820-794fbc3d6fdd",
+   "name": "Provider Order Entry",
+   "description": "Clinical orders associated with hospital admissions, including status, provider, subtypes, and transaction history.",
+   "certified": {
+    "name": false,
+    "description": false
+   },
+   "tables": [
+    "hosp_poe"
+   ],
+   "columns": [
+    {
+     "name": "Discontinuation Initiator Order Entry ID",
+     "description": "discontinued_by_poe_id: Identifies the order initiating discontinuation, using a hyphenated code format.",
+     "certified": false
+    },
+    {
+     "name": "Discontinued Order Entry ID",
+     "description": "discontinue_of_poe_id: Identifies the order being discontinued, using a hyphenated code format.",
+     "certified": false
+    },
+    {
+     "name": "Hospital Admission ID",
+     "description": "hadm_id: A unique hospital admission identifier associating orders with specific inpatient encounters.",
+     "certified": false
+    },
+    {
+     "name": "Ordering Provider ID",
+     "description": "order_provider_id: An alphanumeric code identifying the clinician who ordered the clinical procedure.",
+     "certified": false
+    },
+    {
+     "name": "Order Sequence Number",
+     "description": "poe_seq: A sequential numeric ordering number for provider orders, ranging from 114 to 120.",
+     "certified": false
+    },
+    {
+     "name": "Order Status",
+     "description": "order_status: The current state of a clinical order, such as Inactive for non-active orders.",
+     "certified": false
+    },
+    {
+     "name": "Order Subtype",
+     "description": "order_subtype: A finer granularity subtype within an order type, such as Diet Order or General Xray.",
+     "certified": false
+    },
+    {
+     "name": "ordertime",
+     "description": "ordertime: The date and time a clinical order was recorded, captured in DATETIME format.",
+     "certified": false
+    },
+    {
+     "name": "Order Type",
+     "description": "order_type: A category classifying clinical orders, such as Medications, Lab, or Radiology.",
+     "certified": false
+    },
+    {
+     "name": "Patient Subject ID",
+     "description": "subject_id: A unique patient identifier linking each clinical order to an individual subject.",
+     "certified": false
+    },
+    {
+     "name": "Provider Order Entry ID",
+     "description": "poe_id: A hyphenated code uniquely identifying each provider order entry within clinical records.",
+     "certified": false
+    },
+    {
+     "name": "Transaction Type",
+     "description": "transaction_type: The transaction kind for an order, such as New, Change, or D/C.",
+     "certified": false
+    }
+   ],
+   "sql_attributes": [],
+   "related": 0
+  }
+ ],
+ "links": [
+  {
+   "source": "0641e91f-619c-4fb5-92a8-9eb228d7c00d",
+   "target": "22591103-d6d6-4b4c-974c-9e36febb53ef",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "0641e91f-619c-4fb5-92a8-9eb228d7c00d",
+   "target": "890f6b3a-b87a-488e-8cb1-4d11b8fa4197",
+   "types": [
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "0641e91f-619c-4fb5-92a8-9eb228d7c00d",
+   "target": "c59e7c47-0ae8-4da8-8356-e061e5c05061",
+   "types": [
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "084fb2ab-f1ba-4a6a-93e1-29507c0c2e41",
+   "target": "3c8957c7-e9a5-42f8-a0ba-c6cf396907de",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "084fb2ab-f1ba-4a6a-93e1-29507c0c2e41",
+   "target": "890f6b3a-b87a-488e-8cb1-4d11b8fa4197",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "084fb2ab-f1ba-4a6a-93e1-29507c0c2e41",
+   "target": "c59e7c47-0ae8-4da8-8356-e061e5c05061",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "0b0341b1-ba8d-4ac5-95ef-96db4a82af5a",
+   "target": "4a7342a2-4d1b-46dd-ac01-3b8a527a506a",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "0b0341b1-ba8d-4ac5-95ef-96db4a82af5a",
+   "target": "890f6b3a-b87a-488e-8cb1-4d11b8fa4197",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "0b0341b1-ba8d-4ac5-95ef-96db4a82af5a",
+   "target": "c59e7c47-0ae8-4da8-8356-e061e5c05061",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "0e309e6d-5510-4a9e-afd4-446bd124660c",
+   "target": "3c8957c7-e9a5-42f8-a0ba-c6cf396907de",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "0e309e6d-5510-4a9e-afd4-446bd124660c",
+   "target": "890f6b3a-b87a-488e-8cb1-4d11b8fa4197",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "0e309e6d-5510-4a9e-afd4-446bd124660c",
+   "target": "c59e7c47-0ae8-4da8-8356-e061e5c05061",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "1650902e-4388-4d3c-b9ba-32b5cd4ca864",
+   "target": "c59e7c47-0ae8-4da8-8356-e061e5c05061",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "22591103-d6d6-4b4c-974c-9e36febb53ef",
+   "target": "890f6b3a-b87a-488e-8cb1-4d11b8fa4197",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "22591103-d6d6-4b4c-974c-9e36febb53ef",
+   "target": "c59e7c47-0ae8-4da8-8356-e061e5c05061",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "364215ed-c668-4bba-805a-1905762e59de",
+   "target": "3c8957c7-e9a5-42f8-a0ba-c6cf396907de",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "364215ed-c668-4bba-805a-1905762e59de",
+   "target": "890f6b3a-b87a-488e-8cb1-4d11b8fa4197",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "364215ed-c668-4bba-805a-1905762e59de",
+   "target": "c59e7c47-0ae8-4da8-8356-e061e5c05061",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "3c8957c7-e9a5-42f8-a0ba-c6cf396907de",
+   "target": "890f6b3a-b87a-488e-8cb1-4d11b8fa4197",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "3c8957c7-e9a5-42f8-a0ba-c6cf396907de",
+   "target": "a97b3311-45b7-4f2d-ac20-0490d15973d7",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "3c8957c7-e9a5-42f8-a0ba-c6cf396907de",
+   "target": "c4a279af-873e-4c10-b0ef-09fb39f0e172",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "3c8957c7-e9a5-42f8-a0ba-c6cf396907de",
+   "target": "c59e7c47-0ae8-4da8-8356-e061e5c05061",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "3d8fcc92-358a-4b4f-abb3-b2c8bdd80774",
+   "target": "890f6b3a-b87a-488e-8cb1-4d11b8fa4197",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "3d8fcc92-358a-4b4f-abb3-b2c8bdd80774",
+   "target": "c59e7c47-0ae8-4da8-8356-e061e5c05061",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "410a6171-53d5-464a-85d6-9787fecd124b",
+   "target": "890f6b3a-b87a-488e-8cb1-4d11b8fa4197",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "410a6171-53d5-464a-85d6-9787fecd124b",
+   "target": "c59e7c47-0ae8-4da8-8356-e061e5c05061",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "4a7342a2-4d1b-46dd-ac01-3b8a527a506a",
+   "target": "890f6b3a-b87a-488e-8cb1-4d11b8fa4197",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "4a7342a2-4d1b-46dd-ac01-3b8a527a506a",
+   "target": "c59e7c47-0ae8-4da8-8356-e061e5c05061",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "890f6b3a-b87a-488e-8cb1-4d11b8fa4197",
+   "target": "9514970e-0336-454c-87c8-5c0b87173a07",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "890f6b3a-b87a-488e-8cb1-4d11b8fa4197",
+   "target": "a4bf91ab-5391-4452-9ad7-f5bb855f0a0c",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "890f6b3a-b87a-488e-8cb1-4d11b8fa4197",
+   "target": "a97b3311-45b7-4f2d-ac20-0490d15973d7",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "890f6b3a-b87a-488e-8cb1-4d11b8fa4197",
+   "target": "c4a279af-873e-4c10-b0ef-09fb39f0e172",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "890f6b3a-b87a-488e-8cb1-4d11b8fa4197",
+   "target": "c59e7c47-0ae8-4da8-8356-e061e5c05061",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "890f6b3a-b87a-488e-8cb1-4d11b8fa4197",
+   "target": "d2e3f27d-b4ff-428d-9fe7-d9564b4960b1",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "890f6b3a-b87a-488e-8cb1-4d11b8fa4197",
+   "target": "edb33f0f-8eb1-4602-b33d-be0d71c58486",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "890f6b3a-b87a-488e-8cb1-4d11b8fa4197",
+   "target": "fbd6cc6b-7250-4fbb-83b6-7e044fd213bb",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "9514970e-0336-454c-87c8-5c0b87173a07",
+   "target": "c59e7c47-0ae8-4da8-8356-e061e5c05061",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "a4bf91ab-5391-4452-9ad7-f5bb855f0a0c",
+   "target": "c59e7c47-0ae8-4da8-8356-e061e5c05061",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "a97b3311-45b7-4f2d-ac20-0490d15973d7",
+   "target": "c59e7c47-0ae8-4da8-8356-e061e5c05061",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "c4a279af-873e-4c10-b0ef-09fb39f0e172",
+   "target": "c59e7c47-0ae8-4da8-8356-e061e5c05061",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "c59e7c47-0ae8-4da8-8356-e061e5c05061",
+   "target": "d2e3f27d-b4ff-428d-9fe7-d9564b4960b1",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "c59e7c47-0ae8-4da8-8356-e061e5c05061",
+   "target": "d3fe67a7-16a5-4815-8c08-a05f4ca54a47",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "c59e7c47-0ae8-4da8-8356-e061e5c05061",
+   "target": "edb33f0f-8eb1-4602-b33d-be0d71c58486",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  },
+  {
+   "source": "c59e7c47-0ae8-4da8-8356-e061e5c05061",
+   "target": "fbd6cc6b-7250-4fbb-83b6-7e044fd213bb",
+   "types": [
+    "HAS_ATTRIBUTE",
+    "REPRESENTS",
+    "SEMANTIC_FK"
+   ]
+  }
+ ]
+}

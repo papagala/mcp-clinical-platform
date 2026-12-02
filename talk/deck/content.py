@@ -298,8 +298,9 @@ SLIDES = [
             "thing at a time. The labels first: it counts only BLACK/AFRICAN AMERICAN; every label starting BLACK "
             "gives 18.5%, 51 of 275. Then the unit: those are admissions. One row per patient, latest admission: 10 "
             "of 100, 10%.",
-            "search_terms('race') finds that as the certified patient_race_group; ask_question returned "
-            "{{ASK_RACE_RESULT}} and showed its SQL. 356 you'd catch. 17.5% you wouldn't.",
+            "search_terms('Patient') finds the certified Patient term and its patient_race_group definition (search matches "
+            "names, so 'race' alone finds nothing). ask_question returned 10%, 10 of 100 patients, in 26 seconds at "
+            "rehearsal, and showed its SQL: the certified definition, reused. 356 you'd catch. 17.5% you wouldn't.",
             "- Cluster server only, never m3-full, or the gate never fires later.",
             "- Backup if race misbehaves: the lactate question, 356.4 against 2.41.",
         ],
