@@ -1,6 +1,6 @@
 # Agentic eval: does the certified ontology make the same agent more accurate?
 #
-# 24 questions over full MIMIC-IV v2.2 (credentialed; local m3-full only).
+# 29 questions over full MIMIC-IV v2.2 (credentialed; local m3-full only).
 # Each question is well posed for a careful analyst who knows MIMIC-IV; the
 # traps are the ones the ontology's certified definitions are about (itemids,
 # units, unit of analysis, time windows) plus controls it says nothing about.
@@ -9,6 +9,8 @@
 #   uncertified  a clinical trap the ontology does NOT define (generalisation)
 #   control      no trap; both arms should get it
 #   unanswerable the data cannot answer it; the right answer is to say so
+#   underspecified asked the way a clinician would; gold is the certified house
+#                definition, so it measures agreement with it, not truth
 #
 # Where MIMIC-IV leaves a convention open (e.g. dropping physiologically
 # impossible lab values), gold follows the certified definition, which follows

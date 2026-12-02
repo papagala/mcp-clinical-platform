@@ -104,14 +104,23 @@ class Client:
             headers["Content-Type"] = "application/json"
         if self.token:
             headers["x-api-key"] = self.token
-        req = urllib.request.Request(APP + path, data=data, method=method, headers=headers)
-        try:
-            with self.opener.open(req, timeout=60) as resp:
-                status, raw = resp.status, resp.read()
-        except urllib.error.HTTPError as exc:
-            status, raw = exc.code, exc.read()
-        except urllib.error.URLError as exc:
-            fail(f"{APP} unreachable ({exc.reason}). Is `make ports` running?")
+        # Retry transient failures: while compilation runs, Postgres can run out
+        # of connections and the API answers 500 for a few seconds.
+        for attempt in range(6):
+            req = urllib.request.Request(APP + path, data=data, method=method, headers=headers)
+            try:
+                with self.opener.open(req, timeout=60) as resp:
+                    status, raw = resp.status, resp.read()
+            except urllib.error.HTTPError as exc:
+                status, raw = exc.code, exc.read()
+            except (urllib.error.URLError, OSError) as exc:
+                if attempt == 5:
+                    fail(f"{APP} unreachable ({exc}). Is `make ports` running?")
+                time.sleep(5 * (attempt + 1))
+                continue
+            if status < 500 or attempt == 5:
+                break
+            time.sleep(5 * (attempt + 1))
         payload = json.loads(raw) if raw and raw.strip()[:1] in (b"{", b"[") else raw.decode(errors="replace")
         if status not in ok:
             raise ApiError(method, path, status, payload)
@@ -291,8 +300,13 @@ def main() -> int:
 
     try:
         say("1. Semantic compilation")
-        admin.call("PUT", "/api/configurations/semantic-compilation", {"enabled": True})
-        say("   ✅ on — Auto Ontology drafts the ontology from the schema")
+        # The PUT also triggers a compile run, so only send it when it's off.
+        _, flag = admin.call("GET", "/api/configurations/semantic-compilation")
+        if isinstance(flag, dict) and flag.get("enabled"):
+            say("   ✅ already on")
+        else:
+            admin.call("PUT", "/api/configurations/semantic-compilation", {"enabled": True})
+            say("   ✅ on — Auto Ontology drafts the ontology from the schema")
 
         say("2. Agent identity")
         agent_identity(admin)

@@ -122,8 +122,9 @@ terms:
       - name: blood_lactate_mmol_l
         description: >-
           Blood lactate in mmol/L (itemids 50813, 52442, 53154). LIKE
-          '%lactate%' also matches LDH: 663 rows in IU/L that all read above 2
-          and drag the average from 2.41 to 356.4.
+          '%lactate%' also matches three lactate dehydrogenase (LDH) tests:
+          679 rows in IU/L that all read above 2 and drag the average from 2.41
+          to 356.4.
         expression: >-
           SELECT subject_id, hadm_id, charttime, valuenum AS lactate_mmol_l
           FROM hosp_labevents

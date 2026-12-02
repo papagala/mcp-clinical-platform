@@ -9,15 +9,16 @@ MIMIC-IV.
 | | bare | ontology |
 |---|---|---|
 | Agent | Claude Code headless (`claude -p`), same model | same |
-| Prompt | same base prompt | same, plus four sentences saying the ontology exists |
+| Prompt | same base prompt | same, plus a three-sentence note: the ontology exists, its definitions are certified, look clinical words up there before writing SQL |
 | Data | full MIMIC-IV v2.2 via local `m3-full` (DuckDB) | same |
 | Tools | m3's six tools, including raw SQL | the same six, **plus** Auto Ontology's seven read-only meaning tools via agentgateway |
 | Budget | 30 turns, no shell, files or web | same |
 
-One variable: the meaning tools. Everything runs from a neutral working
+Two things differ: the meaning tools, and the short note that announces them
+(a known confound; see Caveats). Everything runs from a neutral working
 directory so this repo's `CLAUDE.md`, skills and agents can't leak in.
 
-**24 questions** ([questions.yaml](questions.yaml)), four kinds:
+**29 questions** ([questions.yaml](questions.yaml)), five kinds:
 
 - **certified** (12): traps the certified definitions are about: itemids,
   units, unit of analysis, time windows, outlier conventions
@@ -25,6 +26,9 @@ directory so this repo's `CLAUDE.md`, skills and agents can't leak in.
   lift generalise, or only cover what was certified?
 - **control** (3): no trap
 - **unanswerable** (3): the right answer is "this data can't say"
+- **underspecified** (5): asked the way a clinician would, with the definition
+  left open. Gold is the certified house definition, so these measure agreement
+  with it, not truth, and the report keeps them separate.
 
 Each runs **3 times per arm**. The report gives accuracy (with its spread across
 reps), consistency (questions where every rep gave the same answer), tool calls,
@@ -40,8 +44,11 @@ the **open demo** (ODbL, 100 patients, the same 31 tables), and the agent applie
 that meaning to the full data. `ask_question` is excluded because it executes on
 the demo database, and an answer must never mix datasets.
 
-That is also the realistic deployment: certify meaning once, on a governed
-sample, then apply it wherever the schema is the same.
+A practical pattern under the DUA: certify meaning on an open sample with the
+same schema, then validate it against the full data, because a sample can lack
+codes the full data uses. The phenylephrine itemids are the example: 229630
+and 229632 have no rows in the demo, so the first certified vasopressor
+definition missed them, and only the full-data run caught it.
 
 ## Run
 
@@ -66,11 +73,15 @@ results, such as accuracy per arm, belong on a slide.
 
 ## Caveats
 
-- One model family. A strong model already knows many MIMIC itemids, so the
-  measured lift is a lower bound for weaker or smaller models.
+- One model family. A strong model already knows many MIMIC itemids, which
+  limits how much lift there is to find on well-posed questions. Models weaker
+  than Haiku 5.5 were not tested.
 - Gold follows the certified convention where MIMIC-IV leaves one open (for
   example, dropping physiologically impossible lab values, following
   mimic-code). The consistency score shows how often the bare agent picks a
   different convention from one run to the next.
 - The ontology arm's prompt mentions the ontology; without that, an agent may
-  never call it. The note is four sentences and is in `run_eval.py`.
+  never call it. The note is three sentences, in `run_eval.py`
+  (`ONTOLOGY_NOTE`), and it does more than announce the tools: it says the
+  definitions are certified and tells the agent to look words up first. So any
+  lift belongs to the tools and the note together.

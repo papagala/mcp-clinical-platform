@@ -117,9 +117,18 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     Claude Code configuration, how the approval gate is enforced, and the things that broke on the way.
   </p>
 
+  <div class="note warn narrow" style="margin-top:22px">
+    <span class="lab">Written before the ontology layer</span>
+    <p>The <a href="#setup">setup</a> below is current. The rest of this page describes the
+    earlier three-server platform (kagent, m3, agentregistry), before NVIDIA Auto Ontology was
+    added and before <code>medical-data-agent</code> moved from m3's tools to the ontology. For
+    the current architecture, agents and gate, read the
+    <a href="README.md">README</a>.</p>
+  </div>
+
   <div class="toc narrow" style="margin-top:30px">
     <ol>
-      <li><a href="#setup">Setup — three commands</a></li>
+      <li><a href="#setup">Setup — four commands</a></li>
       <li><a href="#claude">Connecting Claude Code</a></li>
       <li><a href="#layers">Architecture — three layers</a></li>
       <li><a href="#gate">The approval gate, in detail</a></li>
@@ -135,14 +144,26 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   <p class="eyebrow">1</p>
   <h2>Setup</h2>
   <p class="narrow">Prerequisites: <a href="https://kind.sigs.k8s.io/" target="_blank" rel="noopener">kind</a>,
-  kubectl, helm, and an OpenAI key. Roughly 10 minutes on first run — it pulls a lot of images.</p>
+  kubectl, helm, uv and jq, plus Docker or Podman (verified on Podman with an 8 CPU / 14 GiB VM).
+  Two keys go in <code>.env</code>: <code>OPENAI_API_KEY</code> (kagent's agents) and
+  <code>NVIDIA_API_KEY</code> (<code>nvapi-…</code>, free at build.nvidia.com; Auto Ontology's
+  models). <code>make create</code> refuses to start if either is missing or still the template
+  placeholder. About 40 minutes on a fresh machine, mostly about 3 GB of images pulled one after
+  another.</p>
 
-<pre>brew install kind kubectl helm
-export OPENAI_API_KEY=sk-your-key
+<pre>brew install kind kubectl helm uv jq
+git clone -b feat/auto-ontology https://github.com/papagala/mcp-clinical-platform.git
+cd mcp-clinical-platform
+cp .env.template .env  <span class="c"># fill in OPENAI_API_KEY and NVIDIA_API_KEY</span>
 
-make create         <span class="c"># cluster + ArgoCD + kagent + m3 + gateway + registry</span>
-make ports          <span class="c"># port-forwards</span>
+make create         <span class="c"># cluster + ArgoCD + kagent + m3 + gateway + registry + Auto Ontology</span>
+make ports          <span class="c"># port-forwards; run before anything else</span>
+make ontology-seed  <span class="c"># draft → certify the ontology, give agents their identity</span>
 make registry-seed  <span class="c"># publish this platform into its own catalogue</span></pre>
+
+  <p>The <code>-b feat/auto-ontology</code> is needed until that branch is merged. The
+  <a href="README.md#quickstart">README Quickstart</a>
+  has timings and notes for each step.</p>
 
   <p>There is deliberately <strong>no <code>make demo</code></strong>. The demo runs in Claude Code —
   proving "an agent can drive a governed platform" with a shell script would defeat the point.</p>
@@ -150,8 +171,8 @@ make registry-seed  <span class="c"># publish this platform into its own catalog
   <table>
     <tr><th>Command</th><th>What it does</th></tr>
     <tr><td><code>make status</code></td><td>Pods and deployment health</td></tr>
-    <tr><td><code>make approve</code></td><td>Finds the pending approval and opens it</td></tr>
-    <tr><td><code>make logs</code></td><td>Streams kagent + m3 logs</td></tr>
+    <tr><td><code>make approve</code></td><td>Opens the most recent <code>clinical-ops-agent</code> session, if it is waiting for approval</td></tr>
+    <tr><td><code>make logs</code></td><td>Streams the kagent controller, m3, agentregistry and ontology adapter logs</td></tr>
     <tr><td><code>make claude-model</code></td><td>Adds an Anthropic model config and prints the one-line swap</td></tr>
     <tr><td><code>make destroy</code></td><td>Deletes the cluster</td></tr>
   </table>
@@ -240,7 +261,7 @@ claude mcp list   <span class="c"># want: ✔ Connected</span></pre>
       integrations. MCP standardises the contract, so it becomes M+N.</p>
       <p>Three servers run here — kagent, m3, agentregistry — federated by
       <strong>agentgateway</strong> behind one <code>/mcp</code> URL, with tools prefixed by origin.
-      <strong>m3 is maintained at MIT</strong> and runs here unmodified — connecting to it was
+      <strong>m3 is built by Rafi Al Attrach and co-authors</strong> and runs here unmodified — connecting to it was
       configuration, not engineering.</p>
     </div>
     <div class="card">

@@ -135,7 +135,8 @@ status:
 	@kubectl get applications -n argocd --no-headers 2>/dev/null | awk '{printf "  %-20s sync=%-10s health=%s\n", $$1, $$2, $$3}'
 
 logs:
-	kubectl logs -f -n $(NS) -l 'app.kubernetes.io/name in (kagent-controller,m3,agentregistry)' --all-containers --max-log-requests=10
+	@kubectl logs -f -n $(NS) -l 'app.kubernetes.io/name=kagent,app.kubernetes.io/component=controller' --prefix &
+	@kubectl logs -f -n $(NS) -l 'app.kubernetes.io/name in (m3,agentregistry,ontology)' --prefix --max-log-requests=10
 
 # --- Internal targets ---
 
@@ -144,8 +145,11 @@ _prereqs:
 	@command -v kubectl >/dev/null || (echo "❌ kubectl not found"; exit 1)
 	@command -v helm >/dev/null    || (echo "❌ helm not found"; exit 1)
 	@command -v uv >/dev/null      || (echo "❌ uv not found (make ontology-seed needs it)"; exit 1)
-	@[ -n "$$OPENAI_API_KEY" ]    || (echo "❌ OPENAI_API_KEY not set"; exit 1)
-	@case "$$NVIDIA_API_KEY" in nvapi-*|\"nvapi-*) ;; \
+	@case "$$OPENAI_API_KEY" in ""|*your-key-here*) \
+		echo "❌ OPENAI_API_KEY not set in .env — kagent's agents"; exit 1;; esac
+	@case "$$NVIDIA_API_KEY" in *your-key-here*) \
+		echo "❌ NVIDIA_API_KEY still the placeholder in .env"; exit 1;; \
+		nvapi-*|\"nvapi-*) ;; \
 		*) echo "❌ NVIDIA_API_KEY not set (nvapi-…, free at build.nvidia.com) — Auto Ontology's models"; exit 1;; esac
 
 _cluster:
