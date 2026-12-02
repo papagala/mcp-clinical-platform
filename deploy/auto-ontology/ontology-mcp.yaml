@@ -1,0 +1,86 @@
+# The ontology as one more MCP server in the federation — for agents.
+#
+# Lives in the kagent namespace beside m3, so agentgateway federates it as the
+# `ontology` target (tools appear as ontology_*) and kagent Agents reference it
+# as a Service, exactly like m3. It runs NVIDIA's MCP image with a small entry
+# point (ontology-mcp/agent_identity.py) that swaps per-person OAuth for the
+# agent's own viewer account.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ontology
+  namespace: kagent
+  labels:
+    app.kubernetes.io/name: ontology
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ontology
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ontology
+    spec:
+      containers:
+        - name: ontology-mcp
+          image: nvcr.io/nvidia/auto-ontology-mcp:1.3.0
+          imagePullPolicy: IfNotPresent
+          command: ["python", "/adapter/agent_identity.py"]
+          env:
+            # The public API (Next.js), never FastAPI :3001 — that is where
+            # authentication and permission checks live.
+            - name: AUTO_ONTOLOGY_API_URL
+              value: http://frontend.auto-ontology.svc.cluster.local:3000
+            - name: FASTMCP_STATELESS_HTTP
+              value: "true"
+            - name: PYTHONPATH
+              value: /app
+          ports:
+            - name: http
+              containerPort: 3003
+          readinessProbe:
+            tcpSocket:
+              port: http
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 20m
+              memory: 96Mi
+          volumeMounts:
+            - name: adapter
+              mountPath: /adapter
+              readOnly: true
+            - name: agent-token
+              mountPath: /var/run/secrets/ontology
+              readOnly: true
+      volumes:
+        - name: adapter
+          configMap:
+            name: ontology-mcp
+        # Created by `make ontology-seed`. Optional so the pod starts before the
+        # agent account exists; tool calls explain what to run until it does.
+        - name: agent-token
+          secret:
+            secretName: ontology-agent-token
+            optional: true
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: ontology
+  namespace: kagent
+  labels:
+    app.kubernetes.io/name: ontology
+  annotations:
+    agentgateway.dev/mcp-path: "/mcp"
+spec:
+  type: ClusterIP
+  ports:
+    - name: http
+      port: 3003
+      targetPort: http
+      protocol: TCP
+      appProtocol: agentgateway.dev/mcp
+  selector:
+    app.kubernetes.io/name: ontology

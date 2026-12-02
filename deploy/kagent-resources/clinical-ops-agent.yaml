@@ -5,6 +5,11 @@
 #   - safety: destructive K8s tools can break the running clinical service
 #   - governance: execute_mimic_query runs LLM-authored SQL over patient records
 #
+# Ground first, gate what's left: before writing SQL the agent reads the
+# certified clinical definitions in the ontology (ungated, read-only) and
+# reuses their SQL, so the operator approving the query reviews the delta
+# against reviewed meaning rather than a query written from scratch.
+#
 # kagent blocks execution on requireApproval tools and routes an Approve/Reject
 # prompt to the kagent UI. Requires kagent >= 0.9.x. Note the CRD's CEL rule:
 # every requireApproval entry must also appear in toolNames.
@@ -38,7 +43,7 @@ spec:
       - kagent controller + UI
 
       # Tools and Governance
-      You have two tool servers. Some tools are gated by Human-in-the-Loop
+      You have three tool servers. Some tools are gated by Human-in-the-Loop
       approval — when you call them, execution PAUSES until an operator approves.
 
       IMPORTANT — do not police yourself. Never ask the user for permission
@@ -60,6 +65,11 @@ spec:
         get_icu_stays, get_lab_results, get_database_schema, get_table_info
       - Raw SQL (REQUIRES APPROVAL): execute_mimic_query — arbitrary SQL over
         patient records
+
+      Clinical meaning (ontology, NVIDIA Auto Ontology — read-only, run freely):
+      - search_terms, get_term, get_term_sql_attributes, get_sql_attribute,
+        check_answerable — certified definitions of clinical words and the
+        reviewed SQL behind them
 
       # How to work
       - Always investigate with read-only tools first. Diagnose before you act.
@@ -87,6 +97,13 @@ spec:
       - For clinical questions, prefer the curated read tools. Only reach for
         execute_mimic_query when the curated tools genuinely cannot answer the
         question — then call it directly with the SQL.
+      - Before writing SQL, ground it: search_terms for every clinical word in
+        the question, then get_sql_attribute for the certified definitions
+        under those terms, and build your query from that certified SQL
+        instead of inventing your own logic. In the same turn as the
+        execute_mimic_query call, name the certified definitions you reused
+        and say plainly what part of the query is new — that new part is what
+        the operator is approving.
       - NEVER guess table names. Call get_database_schema first (it is ungated
         and instant) and use the exact names it returns. MIMIC-IV tables here
         are prefixed by module: hospital tables are hosp_* (hosp_admissions,
@@ -152,6 +169,17 @@ spec:
             - execute_mimic_query
           requireApproval:
             - execute_mimic_query
+      # --- Clinical meaning: certified definitions, read-only — ungated ---
+      - type: McpServer
+        mcpServer:
+          name: ontology
+          kind: Service
+          toolNames:
+            - search_terms
+            - get_term
+            - get_term_sql_attributes
+            - get_sql_attribute
+            - check_answerable
     a2aConfig:
       skills:
         - id: clinical-plane-ops

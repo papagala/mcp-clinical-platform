@@ -1,11 +1,12 @@
 # MCP Clinical Platform
-# Usage: make create && make ports && make registry-seed
+# Usage: make create && make ports && make ontology-seed && make registry-seed
 # The demo itself runs in Claude Code — see index.html
-.PHONY: create destroy ports stop status logs registry-seed approve claude-model substrate substrate-status
+.PHONY: create destroy ports stop status logs registry-seed ontology-seed approve claude-model substrate substrate-status
 
 CLUSTER  := mcp-clinical
 NS       := kagent
 GWNS     := agentgateway-system
+AONS     := auto-ontology
 # Agent Substrate (opt-in) — gVisor actor image, must match the substrate chart version
 SUBSTRATE_VERSION := v0.0.6
 ATEOM_IMAGE       := ghcr.io/kagent-dev/substrate/ateom-gvisor:$(SUBSTRATE_VERSION)
@@ -17,7 +18,7 @@ export
 
 create: _prereqs _cluster _argocd _gateway-api _secrets _deploy _agentgateway _wait _agents
 	@echo "\n✅ MCP Clinical Platform is ready!"
-	@echo "  next: make ports → make registry-seed"
+	@echo "  next: make ports → make ontology-seed → make registry-seed"
 	@echo "  then open index.html and drive the demo from Claude Code\n"
 
 destroy: stop
@@ -25,6 +26,12 @@ destroy: stop
 
 registry-seed:
 	@./deploy/registry-seed.sh
+
+# Draft → certify. Turns on Auto Ontology's semantic compilation, gives agents
+# their own viewer identity, waits for the draft, then applies the reviewed
+# definitions in ontology/clinical-definitions.yaml. Needs `make ports`.
+ontology-seed:
+	@uv run --quiet --no-project --python 3.12 --with pyyaml==6.0.2 deploy/ontology-seed.py
 
 # Open the most recent gated tool call awaiting approval. kagent has no global
 # approvals inbox — a parked call lives in the chat session that created it, and
@@ -96,18 +103,25 @@ ports:
 	@kubectl port-forward svc/argocd-server -n argocd 8080:443 >/dev/null 2>&1 &
 	@kubectl port-forward svc/agentregistry -n $(NS) 12121:12121 >/dev/null 2>&1 &
 	@kubectl port-forward svc/kagent-controller -n $(NS) 8083:8083 >/dev/null 2>&1 &
+	@kubectl port-forward deploy/frontend -n $(AONS) 3000:3000 3003:3003 >/dev/null 2>&1 &
 	@sleep 2
 	@echo "✅ Port-forwards running"
 	@echo "  agentgateway MCP: http://localhost:4000/mcp"
 	@echo "  kagent UI:        http://localhost:8090"
 	@echo "  kagent API:       http://localhost:8083 (task states / approvals)"
 	@echo "  agentregistry UI: http://localhost:12121"
+	@AO_USER=$$(kubectl -n $(AONS) get secret auto-ontology-secrets -o jsonpath='{.data.AUTO_ONTOLOGY_ADMIN_EMAIL}' 2>/dev/null | base64 -d); \
+	AO_PW=$$(kubectl -n $(AONS) get secret auto-ontology-secrets -o jsonpath='{.data.AUTO_ONTOLOGY_ADMIN_PASSWORD}' 2>/dev/null | base64 -d); \
+	echo "  Auto Ontology UI: http://localhost:3000 ($$AO_USER / $$AO_PW)"; \
+	echo "  Auto Ontology MCP (humans, OAuth): http://localhost:3003/mcp"
 	@ARGOCD_PW=$$(kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath='{.data.password}' 2>/dev/null | base64 -d); \
 	echo "  ArgoCD:           https://localhost:8080 (admin/$$ARGOCD_PW)"
 	@COUNT=$$(curl -s -m 3 http://localhost:12121/v0/servers 2>/dev/null | jq -r '.servers | length' 2>/dev/null); \
 	if [ "$$COUNT" = "0" ] || [ -z "$$COUNT" ]; then \
 		echo "\n  ℹ️  registry catalog is empty → run: make registry-seed"; \
 	fi
+	@kubectl get secret ontology-agent-token -n $(NS) >/dev/null 2>&1 || \
+		echo "  ℹ️  ontology not seeded yet → run: make ontology-seed"
 
 stop:
 	@pkill -f "kubectl port-forward" 2>/dev/null || true
@@ -116,6 +130,7 @@ stop:
 status:
 	@kubectl get pods -n $(NS) --no-headers 2>/dev/null | awk '{printf "  %-50s %s\n", $$1, $$3}'
 	@kubectl get pods -n $(GWNS) --no-headers 2>/dev/null | awk '{printf "  %-50s %s\n", $$1, $$3}'
+	@kubectl get pods -n $(AONS) --no-headers 2>/dev/null | awk '{printf "  %-50s %s\n", $$1, $$3}'
 	@echo ""
 	@kubectl get applications -n argocd --no-headers 2>/dev/null | awk '{printf "  %-20s sync=%-10s health=%s\n", $$1, $$2, $$3}'
 
@@ -128,7 +143,10 @@ _prereqs:
 	@command -v kind >/dev/null    || (echo "❌ kind not found"; exit 1)
 	@command -v kubectl >/dev/null || (echo "❌ kubectl not found"; exit 1)
 	@command -v helm >/dev/null    || (echo "❌ helm not found"; exit 1)
+	@command -v uv >/dev/null      || (echo "❌ uv not found (make ontology-seed needs it)"; exit 1)
 	@[ -n "$$OPENAI_API_KEY" ]    || (echo "❌ OPENAI_API_KEY not set"; exit 1)
+	@case "$$NVIDIA_API_KEY" in nvapi-*|\"nvapi-*) ;; \
+		*) echo "❌ NVIDIA_API_KEY not set (nvapi-…, free at build.nvidia.com) — Auto Ontology's models"; exit 1;; esac
 
 _cluster:
 	@echo "🏗️  Creating Kind cluster..."
@@ -141,6 +159,8 @@ _argocd:
 	@kubectl apply -n argocd --server-side --force-conflicts -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
 	@kubectl wait --for=condition=available deployment/argocd-server -n argocd --timeout=300s
 	@kubectl wait --for=condition=available deployment/argocd-repo-server -n argocd --timeout=300s
+	@# deploy/auto-ontology is NVIDIA's Helm chart plus kustomize patches
+	@kubectl patch configmap argocd-cm -n argocd --type merge -p '{"data":{"kustomize.buildOptions":"--enable-helm"}}'
 
 _gateway-api:
 	@echo "🌐 Installing Gateway API CRDs..."
@@ -152,14 +172,34 @@ _secrets:
 	kubectl create secret generic kagent-openai \
 		--from-literal=OPENAI_API_KEY="$$CLEAN_KEY" \
 		-n $(NS) --dry-run=client -o yaml | kubectl apply -f -
+	@# Auto Ontology: the chart's bundled Secret is off, so keys stay out of git.
+	@# Model key from .env; passwords and AUTH_SECRET generated per cluster.
+	@kubectl create namespace $(AONS) --dry-run=client -o yaml | kubectl apply -f -
+	@kubectl get secret auto-ontology-secrets -n $(AONS) >/dev/null 2>&1 || { \
+		NV_KEY=$$(echo $$NVIDIA_API_KEY | tr -d '"'); \
+		PG_PW=$$(openssl rand -hex 16); \
+		kubectl create secret generic auto-ontology-secrets -n $(AONS) \
+			--from-literal=DEFAULT_MODELS_API_KEY="$$NV_KEY" \
+			--from-literal=AUTH_SECRET="$$(openssl rand -hex 24)" \
+			--from-literal=AUTO_ONTOLOGY_ADMIN_EMAIL=admin@mcp-clinical-platform.dev \
+			--from-literal=AUTO_ONTOLOGY_ADMIN_PASSWORD="$$(openssl rand -hex 12)" \
+			--from-literal=POSTGRES_USER=auto_ontology \
+			--from-literal=POSTGRES_PASSWORD="$$PG_PW" \
+			--from-literal=POSTGRES_DATABASE=auto_ontology \
+			--from-literal=POSTGRES_HOST=postgres \
+			--from-literal=POSTGRES_PORT=5432 \
+			--from-literal=INGESTION_SERVICE_URL=http://ingestion-service:3002 \
+			--from-literal=CONNECTION_STRINGS=sqlite:////data/mimic_iv_demo.db \
+			--dry-run=client -o yaml | kubectl apply -f - >/dev/null; \
+		echo "   ✅ auto-ontology-secrets created"; }
 
 _deploy:
-	@echo "🚀 Deploying kagent + m3 + agentregistry + agentgateway via ArgoCD..."
+	@echo "🚀 Deploying kagent + m3 + agentregistry + agentgateway + auto-ontology via ArgoCD..."
 	@kubectl create namespace $(NS) --dry-run=client -o yaml | kubectl apply -f -
 	@kubectl apply -f deploy/argocd/
-	@for app in agentgateway-crds agentgateway kagent m3 agentregistry; do \
+	@for app in agentgateway-crds agentgateway kagent m3 agentregistry auto-ontology; do \
 		echo "   Waiting for $$app..."; \
-		for i in $$(seq 1 30); do \
+		for i in $$(seq 1 60); do \
 			HEALTH=$$(kubectl get application $$app -n argocd -o jsonpath='{.status.health.status}' 2>/dev/null); \
 			if [ "$$HEALTH" = "Healthy" ]; then echo "   ✅ $$app healthy"; break; fi; \
 			sleep 10; \
@@ -191,4 +231,4 @@ _agents:
 		sleep 5; \
 	done
 	@kubectl apply -f deploy/kagent-resources/
-	@echo "   ✅ medical-data-agent applied"
+	@echo "   ✅ medical-data-agent + clinical-ops-agent applied"

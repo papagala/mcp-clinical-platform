@@ -1,5 +1,5 @@
 # Kubernetes Gateway API + agentgateway resources for MCP federation
-# Deploys agentgateway proxy that federates kagent, m3, and agentregistry MCP servers.
+# Deploys agentgateway proxy that federates kagent, m3, agentregistry and Auto Ontology MCP servers.
 ---
 # Gateway API CRDs must be installed first (done in Makefile _gateway-api target)
 apiVersion: gateway.networking.k8s.io/v1
@@ -17,8 +17,8 @@ spec:
         namespaces:
           from: All
 ---
-# Virtual MCP backend — federates all 3 MCP servers
-# Tool names are auto-prefixed: kagent_*, m3_*, registry_*
+# Virtual MCP backend — federates all 4 MCP servers
+# Tool names are auto-prefixed: kagent_*, m3_*, registry_*, ontology_*
 apiVersion: agentgateway.dev/v1alpha1
 kind: AgentgatewayBackend
 metadata:
@@ -69,6 +69,14 @@ spec:
         static:
           host: agentregistry.kagent.svc.cluster.local
           port: 31313
+          protocol: StreamableHTTP
+      # NVIDIA Auto Ontology — certified clinical meaning (deploy/auto-ontology).
+      # Nine read-only tools, called as the agent's own viewer account. Stateless
+      # (FASTMCP_STATELESS_HTTP) to match sessionRouting above.
+      - name: ontology
+        static:
+          host: ontology.kagent.svc.cluster.local
+          port: 3003
           protocol: StreamableHTTP
 ---
 # Route /mcp traffic to the federated backend

@@ -92,13 +92,24 @@ publish servers "agentregistry — catalog" "$(cat <<EOF
 EOF
 )"
 
+publish servers "auto-ontology — certified clinical meaning" "$(cat <<EOF
+{
+  "\$schema": "$SCHEMA",
+  "name": "$NS/auto-ontology",
+  "title": "NVIDIA Auto Ontology — Clinical Meaning",
+  "description": "Certified MIMIC-IV clinical definitions over MCP. In-cluster at ontology.kagent.svc:3003/mcp",
+  "version": "1.3.0"
+}
+EOF
+)"
+
 echo ""
 echo "Agents:"
 
 publish agents "medical-data-agent (ungated)" "$(cat <<EOF
 {
   "name": "medical-data-agent",
-  "description": "Read-only clinical analysis over MIMIC-IV via m3. No approval gates.",
+  "description": "Answers MIMIC-IV questions via certified ontology definitions. Writes no SQL. Ungated.",
   "version": "0.10.0-rc3",
   "image": "ghcr.io/kagent-dev/kagent/golang-adk:0.10.0-rc3",
   "language": "go",

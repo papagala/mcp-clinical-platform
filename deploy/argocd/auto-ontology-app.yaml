@@ -1,0 +1,33 @@
+# NVIDIA Auto Ontology ArgoCD Application — the meaning layer
+#
+# Renders deploy/auto-ontology: NVIDIA's published Helm chart (NGC, 1.3.0) plus
+# two additive kustomize patches and the agent-facing MCP server. Needs
+# `kustomize.buildOptions: --enable-helm` in argocd-cm, which `make create` sets.
+#
+# The Secret it consumes (auto-ontology-secrets: NVIDIA key, admin password,
+# AUTH_SECRET) is created by `make create` from .env and never lives in git.
+#
+# targetRevision tracks this branch. Switch back to HEAD on merge (m3-app.yaml too).
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: auto-ontology
+  namespace: argocd
+  finalizers:
+    - resources-finalizer.argocd.argoproj.io
+spec:
+  project: default
+  source:
+    repoURL: https://github.com/papagala/mcp-clinical-platform.git
+    targetRevision: feat/auto-ontology
+    path: deploy/auto-ontology
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: auto-ontology
+  syncPolicy:
+    automated:
+      prune: true
+      selfHeal: true
+    syncOptions:
+      - CreateNamespace=true
+  revisionHistoryLimit: 10

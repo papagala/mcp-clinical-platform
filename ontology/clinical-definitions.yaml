@@ -1,0 +1,144 @@
+# Clinical definitions — reviewed, then certified.
+#
+# Auto Ontology drafts an ontology from the MIMIC-IV schema on its own: terms,
+# column mappings, joins. This file is the part a clinician signs: what the
+# words mean here, and the SQL that computes them. `make ontology-seed` attaches
+# each entry to the term Auto Ontology drafted for its table, replaces the
+# description, adds the SQL, and marks both certified.
+#
+# Change clinical meaning with a pull request, not in a prompt.
+#
+# Dataset: MIMIC-IV Clinical Database Demo v2.2 — 100 patients, 275 admissions,
+# 140 ICU stays — the same SQLite file m3 serves. SQL dialect: SQLite.
+# Every expression below was run against that file before it was committed.
+
+version: 1
+database: mimic_iv_demo
+
+terms:
+  - table: hosp_patients
+    name: Patient
+    description: >-
+      One person, identified by subject_id. Count patients with
+      COUNT(DISTINCT subject_id): an admission (hadm_id) or an ICU stay
+      (stay_id) is not a patient. This dataset holds 100 patients with 275
+      admissions and 140 ICU stays. anchor_age 91 means "over 89", and years
+      are shifted for de-identification (2110-2201 are not calendar years).
+    sql_attributes:
+      - name: patient_race_group
+        description: >-
+          Race per PATIENT, not per admission. Race is recorded on every
+          admission and can differ between them, so this takes each patient's
+          most recent admission and rolls the 14 raw values up into Black,
+          Hispanic, White, Asian, Other and Unknown. Use it for any "share of
+          patients" question; counting hosp_admissions rows answers a different
+          question.
+        expression: >-
+          SELECT subject_id,
+          CASE WHEN race LIKE 'BLACK%' THEN 'Black'
+          WHEN race LIKE 'HISPANIC%' OR race LIKE 'SOUTH AMERICAN%' THEN 'Hispanic'
+          WHEN race LIKE 'WHITE%' OR race = 'PORTUGUESE' THEN 'White'
+          WHEN race LIKE 'ASIAN%' THEN 'Asian'
+          WHEN race IN ('UNKNOWN', 'UNABLE TO OBTAIN', 'PATIENT DECLINED TO ANSWER') THEN 'Unknown'
+          ELSE 'Other' END AS race_group
+          FROM hosp_admissions a
+          WHERE admittime = (SELECT MAX(admittime) FROM hosp_admissions b WHERE b.subject_id = a.subject_id)
+
+  - table: hosp_admissions
+    name: Hospital Admission
+    description: >-
+      One hospitalization, identified by hadm_id. A patient can have several.
+      In-hospital death is hospital_expire_flag = 1; deathtime is set only for
+      those deaths. patients.dod also records deaths up to a year after
+      discharge, so it is not in-hospital mortality.
+    sql_attributes:
+      - name: in_hospital_mortality
+        description: >-
+          1 if the patient died during this hospitalization, else 0. Average it
+          over admissions for an in-hospital mortality rate. Not patients.dod,
+          which includes deaths after discharge.
+        expression: >-
+          SELECT hadm_id, hospital_expire_flag AS died_in_hospital
+          FROM hosp_admissions
+
+  - table: icu_icustays
+    name: ICU Stay
+    description: >-
+      One continuous ICU stay, identified by stay_id. A hospital admission can
+      contain several. Length of stay is the los column, in fractional DAYS.
+      Never compute outtime - intime: in SQLite that subtracts strings and
+      returns a meaningless number (about 0.01) instead of an error.
+    sql_attributes:
+      - name: icu_length_of_stay_days
+        description: >-
+          ICU length of stay in fractional days, from los. Multiply by 24 for
+          hours. Per stay, not per admission or patient.
+        expression: >-
+          SELECT stay_id, los AS icu_los_days
+          FROM icu_icustays
+      - name: icu_readmission_48h
+        description: >-
+          1 if the same patient returned to an ICU within 48 hours of this
+          stay's ICU discharge. The window is a choice: 48 hours is certified
+          here; 72 hours or 30 days give different counts.
+        expression: >-
+          SELECT s.stay_id,
+          EXISTS (SELECT 1 FROM icu_icustays n WHERE n.subject_id = s.subject_id
+          AND n.intime > s.outtime
+          AND (julianday(n.intime) - julianday(s.outtime)) * 24 <= 48) AS readmitted_48h
+          FROM icu_icustays s
+      - name: first_day_max_lactate
+        description: >-
+          Highest blood lactate (mmol/L) in the first 24 hours after ICU
+          admission. Joined on subject_id plus the time window, because lab
+          rows can have no hadm_id.
+        expression: >-
+          SELECT s.stay_id, MAX(l.valuenum) AS lactate_max_day1
+          FROM icu_icustays s
+          JOIN hosp_labevents l ON l.subject_id = s.subject_id
+          AND l.itemid IN (50813, 52442, 53154) AND l.valuenum IS NOT NULL
+          AND julianday(l.charttime) BETWEEN julianday(s.intime) AND julianday(s.intime) + 1
+          GROUP BY s.stay_id
+      - name: hyperlactatemia_day1
+        description: >-
+          ICU stays whose first-day blood lactate exceeded 2 mmol/L, the
+          threshold used in the Sepsis-3 septic shock definition.
+        expression: >-
+          SELECT * FROM icu_icustays s
+          WHERE EXISTS (SELECT 1 FROM hosp_labevents l WHERE l.subject_id = s.subject_id
+          AND l.itemid IN (50813, 52442, 53154) AND l.valuenum > 2
+          AND julianday(l.charttime) BETWEEN julianday(s.intime) AND julianday(s.intime) + 1)
+
+  - table: hosp_labevents
+    name: Lab Event
+    description: >-
+      One laboratory measurement. Identify a test by itemid, never by label:
+      a label search for "lactate" also returns lactate dehydrogenase (LDH,
+      itemid 50954, IU/L). hadm_id is empty on some rows, so join to ICU stays
+      on subject_id and time.
+    sql_attributes:
+      - name: blood_lactate_mmol_l
+        description: >-
+          Blood lactate in mmol/L (itemids 50813, 52442, 53154). LIKE
+          '%lactate%' also matches LDH: 663 rows in IU/L that all read above 2
+          and drag the average from 2.41 to 356.4.
+        expression: >-
+          SELECT subject_id, hadm_id, charttime, valuenum AS lactate_mmol_l
+          FROM hosp_labevents
+          WHERE itemid IN (50813, 52442, 53154) AND valuenum IS NOT NULL AND valuenum <= 10000
+
+  - table: icu_inputevents
+    name: ICU Infusion
+    description: >-
+      One drug or fluid infusion during an ICU stay. Vasopressors are
+      norepinephrine, epinephrine, phenylephrine, vasopressin and dopamine;
+      dobutamine and milrinone are inotropes, not vasopressors.
+    sql_attributes:
+      - name: vasopressor_stays
+        description: >-
+          ICU stays that received at least one vasopressor (itemids 221906,
+          221289, 221749, 222315, 221662).
+        expression: >-
+          SELECT DISTINCT stay_id
+          FROM icu_inputevents
+          WHERE itemid IN (221906, 221289, 221749, 222315, 221662)

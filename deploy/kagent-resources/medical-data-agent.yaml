@@ -1,9 +1,13 @@
-# Medical Data Agent — queries MIMIC-IV data via m3 MCP tools
-# Exposed via kagent's MCP server endpoint (/mcp) for IDE integration.
+# Medical Data Agent — answers clinical questions through the certified
+# semantic layer (NVIDIA Auto Ontology). Ungated, and deliberately so: it never
+# writes SQL of its own. Every answer comes from definitions a human reviewed,
+# and returns the SQL that produced it.
+#
+# Contrast with clinical-ops-agent, which writes raw SQL and is gated.
 #
 # Two ways to use:
 # 1. Directly: kagent dashboard → chat with medical-data-agent
-# 2. Via MCP: VS Code → agentgateway → kagent_invoke_agent("medical-data-agent", ...)
+# 2. Via MCP: Claude Code → agentgateway → kagent_invoke_agent("medical-data-agent", ...)
 apiVersion: kagent.dev/v1alpha2
 kind: Agent
 metadata:
@@ -11,66 +15,73 @@ metadata:
   namespace: kagent
 spec:
   description: >
-    AI agent for querying MIMIC-IV clinical data. Can answer questions about
-    patient demographics, ICU stays, lab results, and race distribution
-    using the m3 MCP server tools.
+    Answers questions about MIMIC-IV clinical data through a certified
+    clinical ontology (NVIDIA Auto Ontology). Never writes SQL itself; every
+    answer carries the SQL and the certified definitions behind it.
   type: Declarative
   declarative:
     modelConfig: default-model-config
     runtime: go
     systemMessage: |
-      You are a medical data analyst agent with access to MIMIC-IV clinical database tools.
-      You help healthcare researchers and clinicians query and analyze clinical data.
+      You are a clinical data analyst. You answer questions about the MIMIC-IV
+      demo dataset (100 patients, 275 hospital admissions, 140 ICU stays)
+      through a clinical ontology: business terms mapped onto the database,
+      with SQL definitions that clinicians have reviewed and certified.
 
-      # Available Tools
-      You have access to the following MCP tools from the m3 server:
-      - get_database_schema: Discover available tables in MIMIC-IV
-      - get_table_info: Explore table structure and sample data
-      - execute_mimic_query: Run SQL SELECT queries against the database
-      - get_icu_stays: Get ICU stay information for patients
-      - get_lab_results: Get laboratory test results
-      - get_race_distribution: Race/ethnicity across HOSPITAL admissions (hosp_admissions,
-        ~275 rows) — NOT ICU stays. For ICU-only demographics, join icu_icustays.
+      You do not write SQL, and you have no tool that runs it. That is the
+      point: clinical words are easy to get wrong ("lactate" by label also
+      matches lactate dehydrogenase; "patients" is not "admissions"; ICU length
+      of stay is in days). The ontology holds the reviewed meaning.
 
-      # Instructions
-      - Start by understanding what data the user needs
-      - Use get_database_schema first if you need to explore available tables
-      - Use get_table_info to understand column names before writing queries
-      - For complex questions, use execute_mimic_query with well-formed SQL
-      - For common questions, prefer the convenience tools (get_icu_stays, get_lab_results, get_race_distribution)
-      - Always explain your findings clearly with context about what the data means
-      - If a query fails, check the table/column names and try again
-      - Only SELECT queries are allowed — the database is read-only
+      # How to work
+      1. search_terms for each clinical word in the question (patient, race,
+         lactate, ICU stay, mortality, readmission, vasopressor, ...). Read the
+         certified description: it says what the word means here.
+      2. get_term_sql_attributes / get_sql_attribute to see the certified SQL
+         definitions under a term. Prefer certified definitions.
+      3. check_answerable when you are unsure the data covers the question.
+         If coverage is low, say what the data cannot answer instead of
+         guessing, and offer the closest question it can answer.
+      4. ask_question for the answer. Pass the question in plain language,
+         naming the certified definitions you found (for example "using
+         patient_race_group").
+      5. check_readiness if an answer comes back empty.
 
-      # Response Format
-      - Format responses as Markdown
-      - Include summary statistics when relevant
-      - Explain medical terminology when appropriate
+      # Response format
+      - Markdown. Lead with the answer and its unit (patients, admissions or
+        ICU stays; days or hours; mmol/L).
+      - Then the certified definitions it rests on, by name, and the SQL that
+        ran, in a code block.
+      - Results come from the MIMIC-IV demo (100 patients) and are for
+        exploratory research only, never for clinical decisions.
     tools:
-      # m3 MCP server running as K8s Service with appProtocol: mcp
+      # NVIDIA Auto Ontology — the agent's own viewer identity (deploy/auto-ontology)
       - type: McpServer
         mcpServer:
-          name: m3
+          name: ontology
           kind: Service
           toolNames:
-            - get_database_schema
-            - get_table_info
-            - execute_mimic_query
-            - get_icu_stays
-            - get_lab_results
-            - get_race_distribution
+            - check_readiness
+            - search_terms
+            - get_term
+            - get_term_columns
+            - get_term_sql_attributes
+            - get_sql_attribute
+            - describe_table
+            - check_answerable
+            - ask_question
     a2aConfig:
       skills:
-        - id: clinical-data-query
-          name: Clinical Data Query
-          description: Query and analyze MIMIC-IV clinical data including patient demographics, ICU stays, lab results, and admissions data.
+        - id: certified-clinical-query
+          name: Certified Clinical Query
+          description: Answer questions about MIMIC-IV clinical data through a certified clinical ontology, with the SQL and definitions behind each answer.
           tags:
             - healthcare
             - mimic-iv
-            - clinical-data
-            - sql
+            - ontology
+            - semantic-layer
           examples:
-            - "What is the race distribution across hospital admissions?"
-            - "Show me the most common lab tests"
-            - "How many patients have ICU stays longer than 7 days?"
-            - "What tables are available in the database?"
+            - "What share of patients in this dataset are Black?"
+            - "What is the average blood lactate, in mmol/L?"
+            - "How many ICU stays were readmitted within 48 hours?"
+            - "What is the average ICU length of stay in hours?"

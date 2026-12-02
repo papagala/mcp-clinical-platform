@@ -1,0 +1,33 @@
+# NVIDIA's MCP server, unmodified, for humans.
+#
+# It holds no credential: every caller signs in through Auto Ontology (OAuth) and
+# each call runs as that person. It advertises its API URL as the authorization
+# server, so that URL must work both from the pod and from the presenter's
+# browser. As a sidecar of the frontend, http://localhost:3000 is the frontend
+# in both places — inside the pod directly, on the laptop through
+# `make ports` (3000 and 3003 forward to this pod).
+#
+#   claude mcp add --transport http auto-ontology http://localhost:3003/mcp
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+spec:
+  template:
+    spec:
+      containers:
+        - name: mcp-oauth
+          image: nvcr.io/nvidia/auto-ontology-mcp:1.3.0
+          imagePullPolicy: IfNotPresent
+          env:
+            - name: AUTO_ONTOLOGY_API_URL
+              value: http://localhost:3000
+            - name: AUTO_ONTOLOGY_MCP_PUBLIC_URL
+              value: http://localhost:3003
+          ports:
+            - name: mcp
+              containerPort: 3003
+          resources:
+            requests:
+              cpu: 20m
+              memory: 96Mi
