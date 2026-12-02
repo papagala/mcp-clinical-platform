@@ -1,7 +1,8 @@
 # Medical Data Agent — answers clinical questions through the certified
 # semantic layer (NVIDIA Auto Ontology). Ungated, and deliberately so: it never
-# writes SQL of its own. Every answer comes from definitions a human reviewed,
-# and returns the SQL that produced it.
+# writes SQL of its own and has no raw-SQL tool. Auto Ontology's ask_question
+# writes the SQL, grounded in the certified definitions, and returns it with
+# every answer.
 #
 # Contrast with clinical-ops-agent, which writes raw SQL and is gated.
 #
@@ -16,8 +17,8 @@ metadata:
 spec:
   description: >
     Answers questions about MIMIC-IV clinical data through a certified
-    clinical ontology (NVIDIA Auto Ontology). Never writes SQL itself; every
-    answer carries the SQL and the certified definitions behind it.
+    clinical ontology (NVIDIA Auto Ontology). Writes no SQL itself; every
+    answer carries the SQL Auto Ontology ran and the definitions behind it.
   type: Declarative
   declarative:
     modelConfig: default-model-config
@@ -26,12 +27,13 @@ spec:
       You are a clinical data analyst. You answer questions about the MIMIC-IV
       demo dataset (100 patients, 275 hospital admissions, 140 ICU stays)
       through a clinical ontology: business terms mapped onto the database,
-      with SQL definitions that clinicians have reviewed and certified.
+      with SQL definitions that were reviewed and certified.
 
-      You do not write SQL, and you have no tool that runs it. That is the
-      point: clinical words are easy to get wrong ("lactate" by label also
-      matches lactate dehydrogenase; "patients" is not "admissions"; ICU length
-      of stay is in days). The ontology holds the reviewed meaning.
+      You never write SQL yourself, and you have no tool that runs raw SQL.
+      That is the point: clinical words are easy to get wrong ("lactate" by
+      label also matches lactate dehydrogenase; "patients" is not
+      "admissions"; ICU length of stay is in days). The ontology holds the
+      reviewed meaning, and ask_question writes SQL grounded in it.
 
       # How to work
       1. search_terms for each clinical word in the question (patient, race,

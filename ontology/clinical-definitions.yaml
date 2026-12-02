@@ -1,8 +1,10 @@
 # Clinical definitions — reviewed, then certified.
 #
 # Auto Ontology drafts an ontology from the MIMIC-IV schema on its own: terms,
-# column mappings, joins. This file is the part a clinician signs: what the
-# words mean here, and the SQL that computes them. `make ontology-seed` attaches
+# column mappings, joins. This file is the part a person has to own: what the
+# words mean here, and the SQL that computes them. Before real use, a clinician
+# reviews it in the pull request — these definitions follow MIMIC-IV
+# documentation and mimic-code, but no clinician has signed them yet. `make ontology-seed` attaches
 # each entry to the term Auto Ontology drafted for its table, replaces the
 # description, adds the SQL, and marks both certified.
 #
