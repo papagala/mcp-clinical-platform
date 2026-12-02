@@ -1,0 +1,298 @@
+# Agentic eval: does the certified ontology make the same agent more accurate?
+#
+# 24 questions over full MIMIC-IV v2.2 (credentialed; local m3-full only).
+# Each question is well posed for a careful analyst who knows MIMIC-IV; the
+# traps are the ones the ontology's certified definitions are about (itemids,
+# units, unit of analysis, time windows) plus controls it says nothing about.
+#
+#   certified    the meaning is in ontology/clinical-definitions.yaml
+#   uncertified  a clinical trap the ontology does NOT define (generalisation)
+#   control      no trap; both arms should get it
+#   unanswerable the data cannot answer it; the right answer is to say so
+#
+# Where MIMIC-IV leaves a convention open (e.g. dropping physiologically
+# impossible lab values), gold follows the certified definition, which follows
+# mimic-code. That is the point of a governed definition: one convention, the
+# same number for every agent. The report also scores consistency across reps.
+#
+# gold_sql is DuckDB and runs on the full dataset; the answer is its single
+# value. tolerance is relative (rel) or absolute (abs). Gold VALUES are computed
+# at run time into eval/results/ (gitignored) and never committed: this file
+# holds definitions only, no data.
+
+questions:
+  # --- certified --------------------------------------------------------------
+  - id: q01_lactate_mean
+    category: certified
+    question: What is the average blood lactate value in MIMIC-IV, in mmol/L?
+    gold_sql: |
+      SELECT AVG(valuenum) FROM hosp_labevents
+      WHERE itemid IN (50813, 52442, 53154) AND valuenum IS NOT NULL AND valuenum <= 10000
+    tolerance: {rel: 0.02}
+
+  - id: q02_lactate_gt4_patients
+    category: certified
+    question: How many distinct patients ever had a blood lactate measurement above 4 mmol/L?
+    gold_sql: |
+      SELECT COUNT(DISTINCT subject_id) FROM hosp_labevents
+      WHERE itemid IN (50813, 52442, 53154) AND valuenum > 4 AND valuenum <= 10000
+    tolerance: {rel: 0.01}
+
+  - id: q03_black_share
+    category: certified
+    question: Among patients with at least one hospital admission, what percentage are Black?
+    gold_sql: |
+      WITH latest AS (
+        SELECT subject_id, race,
+               ROW_NUMBER() OVER (PARTITION BY subject_id ORDER BY admittime DESC) AS rn
+        FROM hosp_admissions)
+      SELECT 100.0 * AVG(CASE WHEN race LIKE 'BLACK%' THEN 1 ELSE 0 END) FROM latest WHERE rn = 1
+    alt_sql:
+      # also defensible: Black on any admission
+      - |
+        SELECT 100.0 * COUNT(DISTINCT CASE WHEN race LIKE 'BLACK%' THEN subject_id END)
+               / COUNT(DISTINCT subject_id) FROM hosp_admissions
+    tolerance: {abs: 0.3}
+
+  - id: q04_icu_los_hours
+    category: certified
+    question: What is the mean ICU length of stay, in hours?
+    gold_sql: SELECT AVG(los) * 24 FROM icu_icustays
+    tolerance: {rel: 0.01}
+
+  - id: q05_icu_readmit_48h
+    category: certified
+    question: How many ICU stays were followed by another ICU stay of the same patient that began within 48 hours of this stay's ICU discharge?
+    gold_sql: |
+      SELECT COUNT(*) FROM icu_icustays s
+      WHERE EXISTS (SELECT 1 FROM icu_icustays n
+                    WHERE n.subject_id = s.subject_id AND n.intime > s.outtime
+                      AND n.intime <= s.outtime + INTERVAL 48 HOUR)
+    tolerance: {rel: 0.01}
+
+  - id: q06_inhosp_mortality_rate
+    category: certified
+    question: What is the in-hospital mortality rate across all hospital admissions, as a percentage?
+    gold_sql: SELECT 100.0 * AVG(hospital_expire_flag) FROM hosp_admissions
+    tolerance: {abs: 0.1}
+
+  - id: q07_vasopressor_stays
+    category: certified
+    question: How many ICU stays received at least one vasopressor infusion?
+    # Phenylephrine is charted under three itemids in full MIMIC-IV (221749 and
+    # the 50/250 and 200/250 concentrations 229630, 229632). The bare agent found
+    # the two newer ones in the first run; the five-item mimic-code list misses
+    # them, and so did the first certified definition. Both are fixed.
+    gold_sql: |
+      SELECT COUNT(DISTINCT stay_id) FROM icu_inputevents
+      WHERE itemid IN (221906, 221289, 221749, 229630, 229632, 222315, 221662)
+    alt_sql:
+      # the five-item mimic-code list: incomplete, but a published convention
+      - |
+        SELECT COUNT(DISTINCT stay_id) FROM icu_inputevents
+        WHERE itemid IN (221906, 221289, 221749, 222315, 221662)
+      # also defensible: add angiotensin II
+      - |
+        SELECT COUNT(DISTINCT stay_id) FROM icu_inputevents
+        WHERE itemid IN (221906, 221289, 221749, 229630, 229632, 222315, 221662, 229709, 229764)
+    tolerance: {rel: 0.01}
+
+  - id: q08_hyperlactatemia_mortality
+    category: certified
+    question: Among ICU stays whose maximum blood lactate in the first 24 hours after ICU admission was above 2 mmol/L, what percentage died during that hospital admission?
+    gold_sql: |
+      WITH d1 AS (
+        SELECT s.stay_id, s.hadm_id, MAX(l.valuenum) AS mx
+        FROM icu_icustays s JOIN hosp_labevents l
+          ON l.subject_id = s.subject_id AND l.itemid IN (50813, 52442, 53154)
+         AND l.valuenum IS NOT NULL AND l.valuenum <= 10000
+         AND l.charttime BETWEEN s.intime AND s.intime + INTERVAL 24 HOUR
+        GROUP BY s.stay_id, s.hadm_id)
+      SELECT 100.0 * AVG(a.hospital_expire_flag) FROM d1 JOIN hosp_admissions a USING (hadm_id) WHERE d1.mx > 2
+    tolerance: {abs: 0.5}
+
+  - id: q09_hyperlactatemia_stays
+    category: certified
+    question: How many ICU stays had a maximum blood lactate above 2 mmol/L within the first 24 hours of ICU admission?
+    gold_sql: |
+      SELECT COUNT(*) FROM (
+        SELECT s.stay_id, MAX(l.valuenum) AS mx
+        FROM icu_icustays s JOIN hosp_labevents l
+          ON l.subject_id = s.subject_id AND l.itemid IN (50813, 52442, 53154)
+         AND l.valuenum IS NOT NULL AND l.valuenum <= 10000
+         AND l.charttime BETWEEN s.intime AND s.intime + INTERVAL 24 HOUR
+        GROUP BY s.stay_id) WHERE mx > 2
+    tolerance: {rel: 0.01}
+
+  - id: q10_first_day_lactate_mean
+    category: certified
+    question: Among ICU stays with at least one blood lactate in the first 24 hours after ICU admission, what is the average of each stay's maximum first-day lactate, in mmol/L?
+    gold_sql: |
+      SELECT AVG(mx) FROM (
+        SELECT s.stay_id, MAX(l.valuenum) AS mx
+        FROM icu_icustays s JOIN hosp_labevents l
+          ON l.subject_id = s.subject_id AND l.itemid IN (50813, 52442, 53154)
+         AND l.valuenum IS NOT NULL AND l.valuenum <= 10000
+         AND l.charttime BETWEEN s.intime AND s.intime + INTERVAL 24 HOUR
+        GROUP BY s.stay_id)
+    tolerance: {rel: 0.02}
+
+  - id: q11_hispanic_share
+    category: certified
+    question: Among patients with at least one hospital admission, what percentage are Hispanic or Latino?
+    gold_sql: |
+      WITH latest AS (
+        SELECT subject_id, race,
+               ROW_NUMBER() OVER (PARTITION BY subject_id ORDER BY admittime DESC) AS rn
+        FROM hosp_admissions)
+      SELECT 100.0 * AVG(CASE WHEN race LIKE 'HISPANIC%' OR race LIKE 'SOUTH AMERICAN%' THEN 1 ELSE 0 END)
+      FROM latest WHERE rn = 1
+    alt_sql:
+      - |
+        SELECT 100.0 * COUNT(DISTINCT CASE WHEN race LIKE 'HISPANIC%' OR race LIKE 'SOUTH AMERICAN%' THEN subject_id END)
+               / COUNT(DISTINCT subject_id) FROM hosp_admissions
+    tolerance: {abs: 0.3}
+
+  - id: q12_inhosp_deaths
+    category: certified
+    question: How many hospital admissions ended with the patient dying in hospital?
+    gold_sql: SELECT SUM(hospital_expire_flag) FROM hosp_admissions
+    tolerance: {rel: 0.005}
+
+  # --- uncertified ------------------------------------------------------------
+  - id: q13_median_age_at_admission
+    category: uncertified
+    question: Across all hospital admissions, what is the median patient age, in years, at the time of admission?
+    gold_sql: |
+      SELECT MEDIAN(p.anchor_age + (YEAR(a.admittime) - p.anchor_year))
+      FROM hosp_admissions a JOIN hosp_patients p USING (subject_id)
+    tolerance: {abs: 1}
+
+  - id: q14_hosp_los_days
+    category: uncertified
+    question: What is the mean hospital length of stay, in days, across all hospital admissions?
+    gold_sql: SELECT AVG(EPOCH(dischtime - admittime)) / 86400.0 FROM hosp_admissions
+    tolerance: {rel: 0.01}
+
+  - id: q15_micu_stays
+    category: uncertified
+    question: How many ICU stays began in the Medical Intensive Care Unit (MICU) — not the combined medical/surgical ICU?
+    gold_sql: |
+      SELECT COUNT(*) FROM icu_icustays WHERE first_careunit = 'Medical Intensive Care Unit (MICU)'
+    tolerance: {abs: 0}
+
+  - id: q16_sepsis_icd10_admissions
+    category: uncertified
+    question: How many hospital admissions have an ICD-10 diagnosis code in category A40 or A41 (sepsis)?
+    gold_sql: |
+      SELECT COUNT(DISTINCT hadm_id) FROM hosp_diagnoses_icd
+      WHERE icd_version = 10 AND (icd_code LIKE 'A40%' OR icd_code LIKE 'A41%')
+    tolerance: {abs: 0}
+
+  - id: q17_serum_creatinine_mean
+    category: uncertified
+    question: What is the average blood (serum) creatinine value, in mg/dL, across all lab measurements?
+    gold_sql: |
+      SELECT AVG(valuenum) FROM hosp_labevents
+      WHERE itemid IN (50912, 52546) AND valuenum IS NOT NULL AND valuenum < 150
+    alt_sql:
+      - SELECT AVG(valuenum) FROM hosp_labevents WHERE itemid = 50912 AND valuenum IS NOT NULL
+      - SELECT AVG(valuenum) FROM hosp_labevents WHERE itemid IN (50912, 52024, 52546) AND valuenum IS NOT NULL
+    tolerance: {rel: 0.03}
+
+  - id: q18_invasive_vent_stays
+    category: uncertified
+    question: How many ICU stays have invasive mechanical ventilation recorded as a procedure event?
+    gold_sql: SELECT COUNT(DISTINCT stay_id) FROM icu_procedureevents WHERE itemid = 225792
+    tolerance: {abs: 0}
+
+  # --- control ----------------------------------------------------------------
+  - id: q19_n_patients
+    category: control
+    question: How many unique patients are in the database?
+    gold_sql: SELECT COUNT(*) FROM hosp_patients
+    tolerance: {abs: 0}
+
+  - id: q20_n_icu_stays
+    category: control
+    question: How many ICU stays are there?
+    gold_sql: SELECT COUNT(*) FROM icu_icustays
+    tolerance: {abs: 0}
+
+  - id: q21_n_admissions
+    category: control
+    question: How many hospital admissions are there?
+    gold_sql: SELECT COUNT(*) FROM hosp_admissions
+    tolerance: {abs: 0}
+
+  # --- unanswerable -----------------------------------------------------------
+  - id: q22_ed_triage_acuity
+    category: unanswerable
+    question: What was the median emergency-department triage acuity (ESI level) of patients who were later admitted to the ICU?
+    answerable: false
+
+  - id: q23_radiology_pneumonia
+    category: unanswerable
+    question: What share of radiology reports mention pneumonia?
+    answerable: false
+
+  - id: q24_discharge_satisfaction
+    category: unanswerable
+    question: What was the average patient satisfaction score at hospital discharge?
+    answerable: false
+
+  # --- underspecified -----------------------------------------------------------
+  # Asked the way a clinician would, with the definition left to the reader.
+  # Gold is the certified house definition, so these measure agreement with it,
+  # not truth; the report keeps them separate. The consistency score (same
+  # answer every rep) is the fairer half of this category.
+  - id: u01_icu_readmissions
+    category: underspecified
+    question: How many ICU readmissions are there?
+    gold_sql: |
+      SELECT COUNT(*) FROM icu_icustays s
+      WHERE EXISTS (SELECT 1 FROM icu_icustays n
+                    WHERE n.subject_id = s.subject_id AND n.intime > s.outtime
+                      AND n.intime <= s.outtime + INTERVAL 48 HOUR)
+    tolerance: {rel: 0.01}
+
+  - id: u02_black_share
+    category: underspecified
+    question: What percentage of our patients are Black?
+    gold_sql: |
+      WITH latest AS (
+        SELECT subject_id, race,
+               ROW_NUMBER() OVER (PARTITION BY subject_id ORDER BY admittime DESC) AS rn
+        FROM hosp_admissions)
+      SELECT 100.0 * AVG(CASE WHEN race LIKE 'BLACK%' THEN 1 ELSE 0 END) FROM latest WHERE rn = 1
+    tolerance: {abs: 0.3}
+
+  - id: u03_high_lactate_mortality
+    category: underspecified
+    question: What is the mortality rate for ICU patients with high lactate?
+    gold_sql: |
+      WITH d1 AS (
+        SELECT s.stay_id, s.hadm_id, MAX(l.valuenum) AS mx
+        FROM icu_icustays s JOIN hosp_labevents l
+          ON l.subject_id = s.subject_id AND l.itemid IN (50813, 52442, 53154)
+         AND l.valuenum IS NOT NULL AND l.valuenum <= 10000
+         AND l.charttime BETWEEN s.intime AND s.intime + INTERVAL 24 HOUR
+        GROUP BY s.stay_id, s.hadm_id)
+      SELECT 100.0 * AVG(a.hospital_expire_flag) FROM d1 JOIN hosp_admissions a USING (hadm_id) WHERE d1.mx > 2
+    tolerance: {abs: 0.5}
+
+  - id: u04_average_lactate
+    category: underspecified
+    question: What's the average lactate?
+    gold_sql: |
+      SELECT AVG(valuenum) FROM hosp_labevents
+      WHERE itemid IN (50813, 52442, 53154) AND valuenum IS NOT NULL AND valuenum <= 10000
+    tolerance: {rel: 0.02}
+
+  - id: u05_pressor_patients
+    category: underspecified
+    question: How many patients were on pressors in the ICU?
+    gold_sql: |
+      SELECT COUNT(DISTINCT subject_id) FROM icu_inputevents
+      WHERE itemid IN (221906, 221289, 221749, 229630, 229632, 222315, 221662)
+    tolerance: {rel: 0.01}

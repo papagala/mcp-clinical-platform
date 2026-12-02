@@ -138,9 +138,12 @@ terms:
     sql_attributes:
       - name: vasopressor_stays
         description: >-
-          ICU stays that received at least one vasopressor (itemids 221906,
-          221289, 221749, 222315, 221662).
+          ICU stays that received at least one vasopressor: norepinephrine
+          221906, epinephrine 221289, phenylephrine 221749 and its 50/250 and
+          200/250 concentrations 229630 and 229632, vasopressin 222315, dopamine
+          221662. The two newer phenylephrine items are missing from the
+          widely copied five-item list.
         expression: >-
           SELECT DISTINCT stay_id
           FROM icu_inputevents
-          WHERE itemid IN (221906, 221289, 221749, 222315, 221662)
+          WHERE itemid IN (221906, 221289, 221749, 229630, 229632, 222315, 221662)

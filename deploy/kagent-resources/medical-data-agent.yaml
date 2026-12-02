@@ -47,7 +47,6 @@ spec:
       4. ask_question for the answer. Pass the question in plain language,
          naming the certified definitions you found (for example "using
          patient_race_group").
-      5. check_readiness if an answer comes back empty.
 
       # Response format
       - Markdown. Lead with the answer and its unit (patients, admissions or
@@ -62,8 +61,10 @@ spec:
         mcpServer:
           name: ontology
           kind: Service
+          # check_readiness is left out on purpose: in Auto Ontology 1.3.0 it
+          # reports "no database connection" whenever the connection comes from
+          # CONNECTION_STRINGS (as SQLite must), even though SQL runs fine.
           toolNames:
-            - check_readiness
             - search_terms
             - get_term
             - get_term_columns
