@@ -224,6 +224,7 @@ def term_for_table(client: Client, terms: list[dict], table: str) -> dict | None
     matches = []
     for term in terms:
         _, detail = client.call("GET", f"/api/terms/{term['id']}")
+        detail = detail.get("data", detail)  # single-term responses are wrapped
         names = [t.get("name") for t in detail.get("tables", [])]
         if table in names:
             matches.append((len(names), detail))
@@ -322,6 +323,10 @@ def main() -> int:
         if admin_token_id:
             session.call("DELETE", f"/api/api-tokens/{admin_token_id}", ok=(200, 204, 404))
 
+    expected = len(definitions["terms"])
+    if n_terms < expected:
+        fail(f"Only {n_terms} of {expected} definitions found a drafted term to attach to — "
+             "see the ⚠️ lines above. The draft is there; nothing was certified for those tables.")
     say(f"\n✅ Ontology ready: {drafted} terms drafted by Auto Ontology, "
         f"{n_terms} certified with {n_attrs} reviewed SQL definitions.")
     say("   Browse it: http://localhost:3000 → Semantic graph   ·   Agents: ontology_* tools on :4000/mcp\n")
