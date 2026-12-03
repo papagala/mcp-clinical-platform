@@ -6,16 +6,20 @@
     ... eval/run_eval.py run --model claude-haiku-5-5
     ... eval/run_eval.py report            # score and summarise, per model
 
-Two arms, one variable. Both run Claude Code headless (`claude -p`) with the
-same model, the same prompt and the same turn budget, against full MIMIC-IV
-v2.2 through the local m3-full server (DuckDB over Parquet). The only
-difference is the toolset:
+Two arms. Both run Claude Code headless (`claude -p`) with the same model, the
+same base prompt and the same turn budget, against full MIMIC-IV v2.2 through
+the local m3-full server (DuckDB over Parquet). Two things differ: the toolset,
+and a short note in the ontology arm's prompt that announces it (ONTOLOGY_NOTE,
+a known confound):
 
     bare      m3 tools only — schema, table info, raw SQL, convenience tools
     ontology  the same m3 tools, plus Auto Ontology's read-only meaning tools
               through agentgateway (search_terms, get_term, get_term_columns,
               get_term_sql_attributes, get_sql_attribute, describe_table,
               check_answerable)
+    workflow  opt-in (--arms): three agents in a row, look up, answer, check,
+              with the ontology arm's tools; only the look-up may call
+              check_answerable. See "Round 2" in eval/README.md
 
 The ontology was compiled and certified on the open MIMIC-IV demo — same
 schema, 100 patients — so Auto Ontology never profiles or stores credentialed
@@ -46,12 +50,13 @@ import statistics
 import subprocess
 import sys
 import time
+from datetime import datetime
 from pathlib import Path
 
 import yaml
 
 HERE = Path(__file__).resolve().parent
-RESULTS = HERE / "results"
+RESULTS = Path(os.environ.get("EVAL_RESULTS", HERE / "results"))  # a fresh round gets its own directory
 QUESTIONS = HERE / "questions.yaml"
 FULL_DB = Path(os.environ.get(
     "M3_FULL_DB", Path.home() / "public-github/m3/m3_data/databases/mimic_iv_full.duckdb"))
@@ -92,6 +97,44 @@ Infusion); check_answerable(question) returns the definitions relevant to a
 question.
 """
 
+# The workflow arm: three agents in a row, each a fresh `claude -p` on the same model. Only the first may call
+# check_answerable (the slow tool, and the only one that sends text to NVIDIA's models), and it sees only the
+# question. The third agent's answer is the one scored.
+LOOKUP_PROMPT = """\
+You are preparing a clinical data question for an analyst. Do not answer it
+and do not write SQL. Use the ontology tools to find what each clinical word
+in the question means here: the matching terms, their descriptions and their
+SQL attributes. Reply with a brief: every relevant definition, quoted exactly,
+with its SQL. If the ontology defines nothing relevant, say so.
+"""
+
+ANSWER_NOTE = """\
+A colleague has already looked this question up in the ontology. Use their
+brief. Before the final JSON line, show the final SQL you ran in a sql block.
+
+Their brief:
+{brief}
+"""
+
+CHECK_PROMPT = """\
+You are checking a colleague's answer, not starting over. You get the
+question, the ontology brief, and their final SQL and answer. Check that the
+SQL applies every definition in the brief: what is counted, which codes, which
+time window, which values are dropped, and the SQLite-to-DuckDB adaptation.
+Run queries if you need to. If it is right, give the same answer. If not, fix
+the SQL, run it, and give the corrected answer.
+"""
+
+CHECK_MESSAGE = """\
+Question: {question}
+
+Ontology brief:
+{brief}
+
+Colleague's reply:
+{reply}
+"""
+
 
 # --- gold ---------------------------------------------------------------------
 
@@ -124,7 +167,12 @@ def cmd_gold(_: argparse.Namespace) -> None:
 # --- run ----------------------------------------------------------------------
 
 
-def mcp_config(arm: str, worker: int) -> Path:
+def mcp_config(arm: str, worker: int, stage: str = "") -> Path:
+    if arm == "workflow" and stage == "lookup":  # the look-up agent gets no data server at all
+        path = WORKDIR / "config" / "workflow-lookup.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps({"mcpServers": {"clinical": {"type": "http", "url": GATEWAY}}}, indent=2))
+        return path
     db = WORKDIR / "db" / f"worker-{worker}.duckdb"
     if not db.exists():
         db.parent.mkdir(parents=True, exist_ok=True)
@@ -136,7 +184,7 @@ def mcp_config(arm: str, worker: int) -> Path:
             "env": {"M3_BACKEND": "duckdb", "M3_DB_PATH": str(db)},
         }
     }
-    if arm == "ontology":
+    if arm in ("ontology", "workflow"):
         servers["clinical"] = {"type": "http", "url": GATEWAY}
     path = WORKDIR / "config" / f"{arm}-{worker}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -144,11 +192,52 @@ def mcp_config(arm: str, worker: int) -> Path:
     return path
 
 
-def allowed_tools(arm: str) -> list[str]:
+def allowed_tools(arm: str, stage: str = "") -> list[str]:
+    """bare: m3. ontology: m3 + the seven meaning tools. workflow: lookup gets only the meaning tools; answer and
+    check get m3 + the meaning tools except check_answerable."""
+    ontology = [f"mcp__clinical__ontology_{t}" for t in ONTOLOGY_TOOLS]
+    if arm == "workflow" and stage == "lookup":
+        return ontology
     tools = [f"mcp__m3__{t}" for t in M3_TOOLS]
     if arm == "ontology":
-        tools += [f"mcp__clinical__ontology_{t}" for t in ONTOLOGY_TOOLS]
+        tools += ontology
+    elif arm == "workflow":
+        tools += [t for t in ontology if not t.endswith("check_answerable")]
     return tools
+
+
+def claude(message: str, prompt: str, arm: str, stage: str, worker: int, max_turns: int, model: str,
+           fh) -> str:
+    """One headless Claude Code run; its stream-json events are appended to fh. Returns its final text."""
+    cwd = WORKDIR / "cwd"  # neutral: no repo CLAUDE.md, skills or agents leak in
+    cwd.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        "claude", "-p", message,
+        "--output-format", "stream-json", "--verbose",
+        "--mcp-config", str(mcp_config(arm, worker, stage)), "--strict-mcp-config",
+        "--allowedTools", ",".join(allowed_tools(arm, stage)),
+        # Everything else is off: no shell, no files, no web, no other gateway tools.
+        "--disallowedTools", "Bash,Edit,Write,Read,Glob,Grep,WebFetch,WebSearch,Task,Agent,NotebookEdit,TodoWrite,"
+                             "mcp__clinical__m3_*,mcp__clinical__kagent_*,mcp__clinical__registry_*,"
+                             "mcp__clinical__ontology_ask_question,mcp__clinical__ontology_check_readiness"
+                             + (",mcp__clinical__ontology_check_answerable" if stage in ("answer", "check") else ""),
+        "--append-system-prompt", prompt,
+        "--max-turns", str(max_turns),
+        "--model", model,
+    ]
+    proc = subprocess.run(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, timeout=1800)
+    fh.write(proc.stdout)
+    final = ""
+    for line in proc.stdout.splitlines():
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if ev.get("type") == "result":
+            final = ev.get("result") or ""
+    if proc.returncode:
+        sys.stderr.write(f"{arm}/{stage or 'run'} rc={proc.returncode}: {proc.stderr[-300:]}\n")
+    return final
 
 
 def run_one(question: dict, arm: str, rep: int, worker: int, max_turns: int, model: str) -> dict:
@@ -156,28 +245,23 @@ def run_one(question: dict, arm: str, rep: int, worker: int, max_turns: int, mod
     if out.exists() and out.stat().st_size > 0 and '"type":"result"' in out.read_text():
         return {"id": question["id"], "arm": arm, "rep": rep, "cached": True}
     out.parent.mkdir(parents=True, exist_ok=True)
+    partial = out.with_suffix(".partial")  # a workflow run is three calls; only a finished one counts
 
-    prompt = BASE_PROMPT + (ONTOLOGY_NOTE if arm == "ontology" else "")
-    cwd = WORKDIR / "cwd"  # neutral: no repo CLAUDE.md, skills or agents leak in
-    cwd.mkdir(parents=True, exist_ok=True)
-    cmd = [
-        "claude", "-p", question["question"],
-        "--output-format", "stream-json", "--verbose",
-        "--mcp-config", str(mcp_config(arm, worker)), "--strict-mcp-config",
-        "--allowedTools", ",".join(allowed_tools(arm)),
-        # Everything else is off: no shell, no files, no web, no other gateway tools.
-        "--disallowedTools", "Bash,Edit,Write,Read,Glob,Grep,WebFetch,WebSearch,Task,Agent,NotebookEdit,TodoWrite,"
-                             "mcp__clinical__m3_*,mcp__clinical__kagent_*,mcp__clinical__registry_*,"
-                             "mcp__clinical__ontology_ask_question,mcp__clinical__ontology_check_readiness",
-        "--append-system-prompt", prompt,
-        "--max-turns", str(max_turns),
-        "--model", model,
-    ]
     start = time.monotonic()
-    with out.open("w") as fh:
-        proc = subprocess.run(cmd, cwd=cwd, stdout=fh, stderr=subprocess.PIPE, text=True, timeout=1800)
-    return {"id": question["id"], "arm": arm, "rep": rep, "rc": proc.returncode,
-            "seconds": round(time.monotonic() - start, 1), "stderr": proc.stderr[-500:]}
+    with partial.open("w") as fh:
+        q = question["question"]
+        if arm == "workflow":
+            brief = claude(q, LOOKUP_PROMPT + ONTOLOGY_NOTE, arm, "lookup", worker, max_turns, model, fh)
+            brief = brief.strip() or "(no brief)"
+            reply = claude(q, BASE_PROMPT + ONTOLOGY_NOTE + ANSWER_NOTE.format(brief=brief),
+                           arm, "answer", worker, max_turns, model, fh)
+            claude(CHECK_MESSAGE.format(question=q, brief=brief, reply=reply or "(no reply)"),
+                   BASE_PROMPT + ONTOLOGY_NOTE + CHECK_PROMPT, arm, "check", worker, max_turns, model, fh)
+        else:
+            claude(q, BASE_PROMPT + (ONTOLOGY_NOTE if arm == "ontology" else ""), arm, "", worker, max_turns,
+                   model, fh)
+    partial.rename(out)
+    return {"id": question["id"], "arm": arm, "rep": rep, "rc": 0, "seconds": round(time.monotonic() - start, 1)}
 
 
 def cmd_run(args: argparse.Namespace) -> None:
@@ -218,7 +302,10 @@ ANSWER_RE = re.compile(r'\{[^{}]*"answer"[^{}]*\}')
 
 
 def parse_run(path: Path) -> dict:
+    """Score inputs for one run. A workflow run holds several `claude -p` results: time, cost, turns and tokens add
+    up over all of them, and the answer is the last one's."""
     tool_calls, tools_used, final, result = 0, [], "", {}
+    totals = dict.fromkeys(["input_tokens", "output_tokens", "cost_usd", "duration_ms", "turns"], 0.0)
     for line in path.read_text().splitlines():
         try:
             ev = json.loads(line)
@@ -232,26 +319,73 @@ def parse_run(path: Path) -> dict:
         elif ev.get("type") == "result":
             result = ev
             final = ev.get("result") or ""
+            usage = ev.get("usage", {})
+            totals["input_tokens"] += usage.get("input_tokens", 0) + usage.get("cache_read_input_tokens", 0) \
+                + usage.get("cache_creation_input_tokens", 0)
+            totals["output_tokens"] += usage.get("output_tokens", 0)
+            totals["cost_usd"] += ev.get("total_cost_usd") or 0
+            totals["duration_ms"] += ev.get("duration_ms") or 0
+            totals["turns"] += ev.get("num_turns") or 0
     parsed = None
     for m in ANSWER_RE.finditer(final):
         try:
             parsed = json.loads(m.group(0))
         except json.JSONDecodeError:
             pass
-    usage = result.get("usage", {})
     return {
         "parsed": parsed,
         "tool_calls": tool_calls,
         "ontology_calls": sum(1 for t in tools_used if "ontology_" in t),
         "sql_calls": sum(1 for t in tools_used if t.endswith("execute_mimic_query")),
-        "input_tokens": usage.get("input_tokens", 0) + usage.get("cache_read_input_tokens", 0)
-                        + usage.get("cache_creation_input_tokens", 0),
-        "output_tokens": usage.get("output_tokens", 0),
-        "cost_usd": result.get("total_cost_usd"),
-        "seconds": (result.get("duration_ms") or 0) / 1000,
-        "turns": result.get("num_turns"),
+        "input_tokens": int(totals["input_tokens"]),
+        "output_tokens": int(totals["output_tokens"]),
+        "cost_usd": totals["cost_usd"] if result else None,
+        "seconds": totals["duration_ms"] / 1000,
+        "turns": int(totals["turns"]),
         "error": result.get("subtype") not in (None, "success"),
     }
+
+
+def time_split(path: Path) -> dict[str, float]:
+    """Where a run's wall time went, in seconds: Claude's own time (the API), then the tool calls.
+
+    One model response can ask for several tools at once, and they run together, so per-tool times would overlap.
+    Each batch of calls is charged instead to the slowest kind of tool in it, so the parts add up to the wall time.
+    """
+    kinds = ["check_answerable", "other ontology", "m3"]
+    kind = lambda name: ("check_answerable" if name.endswith("check_answerable")  # noqa: E731
+                         else "other ontology" if "ontology_" in name else "m3")
+    stamp = lambda ev: datetime.fromisoformat(ev["timestamp"].replace("Z", "+00:00")).timestamp()  # noqa: E731
+    batches: dict[str, dict] = {}  # model request -> {start, end, kinds}
+    asked: dict[str, str] = {}  # tool_use id -> model request
+    wall = api = 0.0  # summed over every `claude -p` result in the transcript (a workflow run has three)
+    for line in path.read_text().splitlines():
+        try:
+            ev = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if ev.get("type") == "assistant" and ev.get("tool_use_meta"):
+            b = batches.setdefault(ev["request_id"], {"start": stamp(ev), "end": None, "kinds": set()})
+            b["start"] = min(b["start"], stamp(ev))
+            for m in ev["tool_use_meta"]:
+                b["kinds"].add(kind(m["tool_name"]))
+                asked[m["id"]] = ev["request_id"]
+        elif ev.get("type") == "user" and ev.get("tool_result_meta"):
+            for m in ev["tool_result_meta"]:
+                if m["id"] in asked:
+                    b = batches[asked[m["id"]]]
+                    b["end"] = max(b["end"] or stamp(ev), stamp(ev))
+        elif ev.get("type") == "result":
+            wall += (ev.get("duration_ms") or 0) / 1000
+            api += (ev.get("duration_api_ms") or 0) / 1000
+    split = dict.fromkeys(kinds, 0.0)
+    for b in batches.values():
+        if b["end"] is not None:
+            split[next(k for k in kinds if k in b["kinds"])] += b["end"] - b["start"]
+    split["claude"] = api
+    split["rest"] = max(0.0, wall - sum(split.values()))
+    split["calls_check_answerable"] = float(any("check_answerable" in b["kinds"] for b in batches.values()))
+    return split
 
 
 def correct(q: dict, gold: dict, parsed: dict | None) -> bool:
@@ -316,6 +450,7 @@ def report_for(model: str, gold: dict, questions: dict) -> str:
     for path in sorted((RESULTS / model / "runs").glob("*.jsonl")):
         qid, arm, rep = path.stem.split("__")
         run = parse_run(path)
+        run["time"] = time_split(path)
         run.update(id=qid, arm=arm, rep=rep, category=questions[qid]["category"],
                    correct=correct(questions[qid], gold[qid], run["parsed"]))
         rows.append(run)
@@ -383,6 +518,23 @@ def report_for(model: str, gold: dict, questions: dict) -> str:
     lines.append("| within 1% of agreed | " + " | ".join(cell(a, lambda v: f"{sum(o <= 1 for o in v)}/{len(v)}") for a in arms) + " |")
     lines.append("| worst answer | " + " | ".join(
         f"{worst[a][0]:.0f}% off ({worst[a][1]})" if worst[a][1] else "exact" for a in arms) + " |")
+
+    # Where the time went: each run's wall time split into Claude's own time and
+    # batches of tool calls (see time_split), averaged per arm.
+    lines += ["", "## Where the time went (average seconds per run)", "",
+              "| | " + " | ".join(arms) + " |", "|---|" + "---|" * len(arms)]
+    for key, label in [("claude", "Claude (model API)"), ("check_answerable", "check_answerable"),
+                       ("other ontology", "other ontology tools"), ("m3", "m3 tools"),
+                       ("rest", "start-up and the rest")]:
+        lines.append(f"| {label} | " + " | ".join(
+            f"{statistics.mean([r['time'][key] for r in rows if r['arm'] == a]):.1f}" for a in arms) + " |")
+    lines.append("| runs that called check_answerable | " + " | ".join(
+        f"{int(sum(r['time']['calls_check_answerable'] for r in rows if r['arm'] == a))}"
+        f"/{sum(r['arm'] == a for r in rows)}" for a in arms) + " |")
+    lines.append("| seconds / run, runs that never called it | " + " | ".join(
+        (lambda v: f"{statistics.mean(v):.1f}" if v else "–")(
+            [r["seconds"] for r in rows if r["arm"] == a and not r["time"]["calls_check_answerable"]])
+        for a in arms) + " |")
 
     lines += ["", "## Per question (correct runs / reps)", "",
               "| question | category | " + " | ".join(arms) + " |", "|---|---|" + "---|" * len(arms)]

@@ -75,6 +75,44 @@ because m3 opens it read-write per query. The views point at the same Parquet.
 
 Accuracy says whether an answer matched; the report's *How far off* section says how wrong the misses were: for each underspecified question, the distance of every answer from the agreed number (average, median, within 1%, worst). On the runs behind this repo: Opus 5.5 averaged 77% off without the ontology and 0% with it; the worst answer was 22,261 ICU readmissions against an agreed 3,633.
 
+## Where the time went
+
+The ontology arm runs 11 to 14 times longer. The report's *Where the time went* section splits each run's wall time into Claude's own time (the model API) and the tool calls. One model response can ask for several tools at once, so each batch of calls is charged to its slowest kind of tool, and the parts add up to the wall time. On the runs behind this repo, Claude's own time barely moved (Opus 5.5: 15.5 s → 14.6 s; Haiku 5.5: 8.2 s → 9.3 s). Nearly all the extra went to `check_answerable`, the one ontology tool that calls NVIDIA's hosted models: 178.9 s a run for Opus, 128.8 s for Haiku, about 3 to 4 minutes per call. Runs that never called it took about 10 s. Not measured: how much of a call is NVIDIA's model latency and how much is queueing on the one Auto Ontology backend, which served 4 runs in parallel.
+
+## Round 2 (planned, written before it ran): a small workflow
+
+Haiku with the ontology matched the house definition on 11 of 15 vague runs, against 15 of 15 for Opus. Its misses
+were meaning lookups that never happened and clean-ups it skipped. Can a small workflow close the gap without the
+large model?
+
+**Arm `workflow`** (Haiku 5.5): three `claude -p` agents in a row, the plan, do, check shape of a Claude Code
+workflow, written as plain code in `run_eval.py` so the harness is fixed and readable.
+
+1. **Look up**: the seven meaning tools only. It returns the relevant definitions, quoted, with their SQL. It
+   answers nothing and sees only the question.
+2. **Answer**: the ontology arm's tools and prompt, plus the brief. It shows its final SQL.
+3. **Check**: the same tools. Given the question, the brief and that reply, it checks the SQL applies every
+   definition, fixes and reruns it if not, and gives the answer that is scored.
+
+Only the look-up agent may call `check_answerable`, the slow tool and the only one that sends text to NVIDIA's
+models, so query results never reach it. Time, cost, tokens and turns are summed over the three agents.
+
+**Controls, rerun the same day on the same cluster**: Haiku bare and Haiku + ontology. A new cluster re-drafts the
+uncertified terms, so round 1's runs are not a fair control.
+
+**Primary outcome**: runs matching the house definition on the 5 vague questions × 3 runs, `workflow` against
+`ontology`. **Secondary**: accuracy on the 24 clear questions (no loss expected), consistency, time and cost per run.
+
+**What this cannot show**: the workflow changes more than one thing (three calls, more compute, more prompts),
+and it was designed after reading round 1's Haiku misses, so it is exploratory: 15 vague runs can suggest, not
+establish. Report it as such.
+
+```bash
+mkdir -p eval/results/round2 && cp eval/results/gold.json eval/results/round2/
+EVAL_RESULTS=$PWD/eval/results/round2 ev run --reps 3 --model claude-haiku-5-5 --arms bare,ontology,workflow
+EVAL_RESULTS=$PWD/eval/results/round2 ev report
+```
+
 ## Data handling
 
 **The eval agent's own model sees full-MIMIC query results.** Both arms run on
