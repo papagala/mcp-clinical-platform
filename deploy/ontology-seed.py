@@ -5,8 +5,8 @@
 Idempotent; safe to re-run. In order:
 
 1. Signs in as the bootstrap admin (credentials from the auto-ontology-secrets
-   Secret, never from the command line) and mints a one-hour admin token, which
-   is revoked at the end.
+   Secret, never from the command line) and mints an admin token that expires after
+   one day (expiry is set in whole days), revoked as soon as the seed ends.
 2. Turns on semantic compilation. Auto Ontology then drafts the ontology from
    the MIMIC-IV schema on its own — terms, column mappings, joins.
 3. Gives in-cluster agents an identity of their own: a viewer-role account

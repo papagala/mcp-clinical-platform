@@ -7,7 +7,8 @@ Reads through the public API as the agents' own viewer account (the token in
 Secret kagent/ontology-agent-token), so it sees exactly what an agent sees.
 Writes metadata only — terms, descriptions, certification flags, the tables
 and columns each term maps to, certified SQL, and the links between terms.
-No sample values and no rows.
+No rows. Auto Ontology's drafted descriptions can still quote a few values it
+profiled from the open MIMIC-IV demo (ODbL).
 """
 
 from __future__ import annotations
@@ -25,13 +26,13 @@ OUT = Path(__file__).resolve().parent / "graph.json"
 
 
 def token() -> str:
-    raw = subprocess.run(
+    proc = subprocess.run(
         ["kubectl", "get", "secret", "ontology-agent-token", "-n", "kagent", "-o", "jsonpath={.data.token}"],
-        capture_output=True, text=True, check=True,
-    ).stdout
-    if not raw:
-        raise SystemExit("No agent token yet: run `make ontology-seed` first.")
-    return base64.b64decode(raw).decode()
+        capture_output=True, text=True,
+    )
+    if proc.returncode != 0 or not proc.stdout:
+        raise SystemExit(f"No agent token yet: run `make ontology-seed` first. ({proc.stderr.strip()})")
+    return base64.b64decode(proc.stdout).decode()
 
 
 def get(path: str, tok: str):
@@ -107,7 +108,7 @@ def main() -> int:
         "links": links,
     }, indent=1) + "\n")
     certified = sum(t["certified"]["description"] for t in terms)
-    print(f"{len(terms)} terms ({certified} certified), {len(links)} links → {OUT.relative_to(Path.cwd())}")
+    print(f"{len(terms)} terms ({certified} certified), {len(links)} links → {OUT}")
     return 0
 
 

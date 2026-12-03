@@ -41,11 +41,3 @@ CONTRAST_RULES = [
     ("muted", "surface", 3.0, "large secondary text in cards"),
     ("accent", "bg", 2.9, "progress bar and decorative rules only (non-essential marks)"),
 ]
-
-# Google Slides only; the HTML deck uses the system stacks in theme.css. Slides renders any font it doesn't know as
-# Arial. "google" uses Google Fonts that exist in every Slides account. "roche" needs the Roche Slides theme applied
-# to the presentation first; that theme also draws the logo and the slide number, so the deck skips its own counter.
-FONTS = {
-    "google": {"serif": "Source Serif 4", "sans": "Inter", "mono": "JetBrains Mono", "theme_numbers": False},
-    "roche": {"serif": "Roche Serif", "sans": "Roche Sans", "mono": "JetBrains Mono", "theme_numbers": True},
-}
