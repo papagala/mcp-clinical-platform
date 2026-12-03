@@ -357,6 +357,33 @@ def report_for(model: str, gold: dict, questions: dict) -> str:
         f"{consistent(rows, a, questions)}/{len({r['id'] for r in rows if r['arm'] == a})}" for a in arms) + " |")
     lines.append(f"| runs | " + " | ".join(str(sum(r['arm'] == a for r in rows)) for a in arms) + " |")
 
+    # How far off: for the underspecified questions, the distance of every
+    # answer from the agreed (certified) number. Accuracy says whether an
+    # answer matched; this says how wrong the misses were.
+    lines += ["", "## How far off (underspecified questions, distance from the agreed number)", "",
+              "| | " + " | ".join(arms) + " |", "|---|" + "---|" * len(arms)]
+    offs = {a: [] for a in arms}
+    worst = {a: (0.0, "") for a in arms}
+    for r in rows:
+        if r["category"] != "underspecified":
+            continue
+        answer = (r["parsed"] or {}).get("answer")
+        target = gold[r["id"]].get("value")
+        try:
+            off = abs(float(answer) - target) / abs(target) * 100
+        except (TypeError, ValueError, ZeroDivisionError):
+            continue
+        offs[r["arm"]].append(off)
+        if off > worst[r["arm"]][0]:
+            worst[r["arm"]] = (off, f"{r['id']}: {answer} vs {target:g}")
+    def cell(a, f):
+        return f(offs[a]) if offs[a] else "–"
+    lines.append("| average miss | " + " | ".join(cell(a, lambda v: f"{statistics.mean(v):.1f}%") for a in arms) + " |")
+    lines.append("| median miss | " + " | ".join(cell(a, lambda v: f"{statistics.median(v):.1f}%") for a in arms) + " |")
+    lines.append("| within 1% of agreed | " + " | ".join(cell(a, lambda v: f"{sum(o <= 1 for o in v)}/{len(v)}") for a in arms) + " |")
+    lines.append("| worst answer | " + " | ".join(
+        f"{worst[a][0]:.0f}% off ({worst[a][1]})" if worst[a][1] else "exact" for a in arms) + " |")
+
     lines += ["", "## Per question (correct runs / reps)", "",
               "| question | category | " + " | ".join(arms) + " |", "|---|---|" + "---|" * len(arms)]
     for qid, q in questions.items():

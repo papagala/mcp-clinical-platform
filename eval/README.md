@@ -71,6 +71,10 @@ Needs the full dataset at `~/public-github/m3/m3_data` (override with `M3_FULL_D
 `M3_DIR`). Each parallel worker gets its own copy of the 274 KB `.duckdb` file,
 because m3 opens it read-write per query. The views point at the same Parquet.
 
+## How far off
+
+Accuracy says whether an answer matched; the report's *How far off* section says how wrong the misses were: for each underspecified question, the distance of every answer from the agreed number (average, median, within 1%, worst). On the runs behind this repo: Opus 5.5 averaged 77% off without the ontology and 0% with it; the worst answer was 22,261 ICU readmissions against an agreed 3,633.
+
 ## Data handling
 
 **The eval agent's own model sees full-MIMIC query results.** Both arms run on

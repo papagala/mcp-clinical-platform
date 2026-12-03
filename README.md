@@ -413,6 +413,17 @@ Same agent, same questions, plus Auto Ontology's seven read-only meaning tools (
 | Seconds per run | 18 | 196 | 10 | 141 |
 | Cost per run (list price) | $0.14 | $0.20 | $0.004 | $0.005 |
 
+**How far off were the misses?** For the underspecified questions, the distance of each answer from the agreed number (`run_eval.py report` prints this):
+
+| | Opus 5.5 bare | Opus 5.5 + ontology | Haiku 5.5 bare | Haiku 5.5 + ontology |
+|---|---|---|---|---|
+| Average miss | 77% | **0%** | 107% | 17% |
+| Typical (median) miss | 1.4% | 0% | 3.9% | 0% |
+| Within 1% of agreed | 5/15 | **15/15** | 4/15 | 11/15 |
+| Worst answer | 22,261 vs 3,633 (6.1×) | exact | 22,261 vs 3,633 (6.1×) | average lactate 4.78 vs 2.26 |
+
+Most misses were small and plausible, the kind nobody questions; one was six times too big.
+
 How to read it:
 
 - **Well-posed questions:** nothing to add; both arms sit at the ceiling.

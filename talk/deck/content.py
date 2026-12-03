@@ -32,7 +32,7 @@ HACKATHON = [
 DECK = {
     "title": "Build Agents You Can Check",  # browser tab title
     "lang": "en-GB",
-    "max_slides": 15,  # check.py fails above this; target 14
+    "max_slides": 16,  # check.py fails above this
     "max_words": 45,  # visible words per slide, title excluded
 }
 
@@ -490,6 +490,36 @@ SLIDES = [
             "each.",
         ],
         "sources": [EVAL, RESULTS, MIMIC_FULL, NVIDIA_AO],
+    },
+    {
+        "id": "eval-howfar",
+        "layout": "table",
+        "kicker": "How far off · Opus 5.5 · full MIMIC-IV",
+        "title": "Without it, the worst answer was six times too big",
+        "title_lines": ["Without it, the worst answer", "was six times too big"],
+        "columns": ["Without ontology", "With ontology"],
+        "rows": [
+            ["ICU readmissions", "6,942 or 22,261", "3,633, every run"],
+            ["Mortality, high lactate", "18.1% to 21.9%", "20.4%, every run"],
+            ["Patients on pressors", "19,582 or 20,385", "20,385, every run"],
+            ["Average miss", "77%", "0%"],
+        ],
+        "accent_last": True,
+        "factual": True,
+        "notes": [
+            "About 90 seconds.",
+            "Accuracy tells you whether an answer matched. This tells you how wrong the misses were, measured as "
+            "the distance from our agreed number. Same question, three runs each, the vague five.",
+            "Without the ontology, the agreed number for ICU readmissions is 3,633 and the agent said 22,261: six "
+            "times too big, from SQL that ran without an error. Most misses were small, though: the typical one "
+            "was about 1.4% off. Those are the dangerous ones, because nobody questions a number that looks "
+            "right. With the ontology, every one of Opus's 15 answers was within 1% of the agreed number.",
+            "Haiku, to be fair: average miss 107% without, 17% with, because one run still kept an impossible lab "
+            "value and doubled the average lactate. Better, not perfect. And 'agreed' means our certified "
+            "definition, not medical truth.",
+            "- The eval prints this table: eval/run_eval.py report, section 'How far off'.",
+        ],
+        "sources": [EVAL, RESULTS, MIMIC_FULL],
     },
     {
         "id": "eval-me",
