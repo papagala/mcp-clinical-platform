@@ -6,6 +6,7 @@ Usage: uv run --no-project --python 3.12 tools/build_deck.py
 
 from __future__ import annotations
 
+import math
 import re
 import sys
 from html import escape
@@ -20,6 +21,7 @@ from deck.theme import THEMES  # noqa: E402
 REVEAL = ROOT / "vendor" / "reveal.js-6.0.2" / "dist"
 OUT = ROOT / "build" / "slides.html"
 SOURCES_ON_SLIDE = 1  # the rest go in the speaker notes; override per slide with sources_on_slide
+CONTENT_W = 1664  # the 1920 px slide minus the 128 px side margins
 
 
 def e(text: str) -> str:
@@ -160,7 +162,7 @@ def body_flow(s: dict) -> str:
     ik, iv = s["input"]
     ok, ov = s["output"]
     chips = "".join(
-        f'<span class="chip{" more" if t.startswith("+") else ""}">{e(t)}</span>' for t in s["targets"]
+        f'<span class="chip{" more" if t.startswith("+") else ""}">{inline(t)}</span>' for t in s["targets"]
     )
     flow = (
         '<div class="flow">'
@@ -206,13 +208,38 @@ def body_tree_map(s: dict) -> str:
     return f'<div class="cols">{tree}{right}</div>{foot}'
 
 
-def body_table(s: dict) -> str:
-    head = "".join(f"<th>{e(c)}</th>" for c in s["columns"])
-    rows = "".join(
-        f'<tr><th class="label">{e(label)}</th><td>{inline(a)}</td><td>{inline(b)}</td></tr>' for label, a, b in s["rows"]
+HIT = re.compile(r"^[●○]+$")  # a hit-grid cell: one mark per run, ● matched, ○ missed, in run order
+HIT_D, HIT_GAP = 40, 16  # px: mark diameter and the gap between marks (theme.css sizes the row to match)
+
+
+def hit_marks(marks: str) -> str:
+    """One run per mark, drawn as SVG circles (filled = matched, ring = missed), so no font decides their size."""
+    r, n = HIT_D / 2, len(marks)
+    w = n * HIT_D + (n - 1) * HIT_GAP
+    circles = "".join(
+        f'<circle class="{"hit" if m == "●" else "miss"}" cx="{r + k * (HIT_D + HIT_GAP)}" cy="{r}" r="{r - 2 if m == "○" else r}"/>'
+        for k, m in enumerate(marks)
     )
-    cls = "compare accent-last" if s.get("accent_last") else "compare"
-    return f'<table class="{cls}"><thead><tr><th></th>{head}</tr></thead><tbody>{rows}</tbody></table>'
+    label = f"{marks.count('●')} of {n} runs matched"
+    return f'<svg class="hits" width="{w}" height="{HIT_D}" role="img" aria-label="{label}">{circles}</svg>'
+
+
+def body_table(s: dict) -> str:
+    """Two columns compared row by row. Cells that are all ●/○ marks make a hit grid (one mark per run, row labels
+    in serif). With reveal: True the second column (header and cells) comes on the next press."""
+    reveal = bool(s.get("reveal"))
+    hits = all(HIT.match(a) and HIT.match(b) for _, a, b in s["rows"])
+    cell = hit_marks if hits else inline
+    second = step_attrs("col2", 2, reveal)
+    corner = ""
+    if hits and s.get("legend"):  # [matched, missed]: what a filled mark and a ring mean, in the empty corner cell
+        corner = "".join(f'<span class="hleg">{hit_marks(m)}{e(t)}</span>' for m, t in zip("●○", s["legend"]))
+    head = f'<th class="hcorner">{corner}</th><th>{e(s["columns"][0])}</th><th{second}>{e(s["columns"][1])}</th>'
+    rows = "".join(
+        f'<tr><th class="label">{e(label)}</th><td>{cell(a)}</td><td{second}>{cell(b)}</td></tr>' for label, a, b in s["rows"]
+    )
+    cls = "compare" + (" accent-last" if s.get("accent_last") else "") + (" hitgrid" if hits else "")
+    return f'<table class="{cls}"><thead><tr>{head}</tr></thead><tbody>{rows}</tbody></table>'
 
 
 def body_claims(s: dict) -> str:
@@ -262,8 +289,21 @@ def body_spectrum(s: dict) -> str:
     )
 
 
-def caption_html(s: dict) -> str:
-    return f'<p class="cap">{inline(s["caption"])}</p>' if s.get("caption") else ""
+def step_attrs(classes: str, step: int, reveal: bool, custom: bool = False) -> str:
+    """The class attribute (and fragment index) for a part that appears at reveal step `step` (1-based).
+
+    Step 1 is on screen when the slide opens; each later step is one press of the arrow key, as a reveal.js
+    fragment. Parts that share a step share a fragment index. Google Slides gets one page per step, so the two
+    renderers agree. `custom` keeps the part on screen and only toggles .visible, for a CSS change of state.
+    """
+    if not reveal or step <= 1:
+        return f' class="{classes}"'
+    extra = " fragment custom" if custom else " fragment"
+    return f' class="{classes}{extra}" data-fragment-index="{step - 2}"'
+
+
+def caption_html(s: dict, attrs: str = ' class="cap"') -> str:
+    return f'<p{attrs}>{inline(s["caption"])}</p>' if s.get("caption") else ""
 
 
 def body_points(s: dict) -> str:
@@ -277,18 +317,25 @@ def body_points(s: dict) -> str:
 
 
 def body_process(s: dict) -> str:
-    """Steps left to right with arrows between the headings and a short line under each."""
-    n, gap = len(s["steps"]), 72
-    colw = (1664 - gap * (n - 1)) / n
+    """Steps left to right with arrows between the headings and a short line under each.
+
+    With reveal: True the steps appear one at a time; each arrow comes with the step it points to, and the
+    caption with the last step.
+    """
+    n, gap, reveal = len(s["steps"]), 72, bool(s.get("reveal"))
+    colw = (CONTENT_W - gap * (n - 1)) / n
     cells = "".join(
-        f'<div class="pstep"><div class="phead">{e(name)}</div><div class="ptext">{inline(text)}</div></div>'
-        for name, text in s["steps"]
+        f'<div{step_attrs("pstep", i, reveal)}><div class="phead">{e(name)}</div><div class="ptext">{inline(text)}</div></div>'
+        for i, (name, text) in enumerate(s["steps"], 1)
     )
     # Arrows sit in the gaps, outside every column, so no column overflows.
     arrows = "".join(
-        f'<span class="parrow" style="left:{(i + 1) * colw + i * gap + 12:.0f}px">{arrow_right(gap - 24)}</span>' for i in range(n - 1)
+        f'<span{step_attrs("parrow", i + 2, reveal)} style="left:{(i + 1) * colw + i * gap + 12:.0f}px">{arrow_right(gap - 24)}</span>'
+        for i in range(n - 1)
     )
-    return f'<div class="process" style="grid-template-columns: repeat({n}, 1fr)">{cells}{arrows}</div>{caption_html(s)}'
+    cap = caption_html(s, step_attrs("cap", n, reveal))
+    # .pbody centres the row (and caption) in the space between the title and the source line.
+    return f'<div class="pbody"><div class="process" style="grid-template-columns: repeat({n}, 1fr)">{cells}{arrows}</div>{cap}</div>'
 
 
 CONVERGE = {"box_w": 520, "box_h": 96, "pitch": 124, "join_x": 640, "out_x": 732}  # px from the left margin
@@ -353,6 +400,250 @@ def body_question(s: dict) -> str:
     return "".join(parts)
 
 
+# ---------------------------------------------------------------------------------------------- charts
+# bars, dots and graph draw inline SVG at 1:1 (no viewBox scaling), so a font size in theme.css is the size on
+# the slide. Text that has to stay clear of another mark carries data-solid (and data-owner: parts with the same
+# owner may touch); tools/shoot.py fails a slide where two solid parts overlap or chart text leaves its chart.
+
+# Average advance widths in em, for sizing a label column before the browser lays it out. Generous on purpose;
+# shoot.py measures the real text and fails the slide if a label still runs into the plot.
+EM = {
+    "serif": {"lower": 0.50, "upper": 0.70, "digit": 0.60, "space": 0.26, "other": 0.50},
+    "sans": {"lower": 0.53, "upper": 0.68, "digit": 0.58, "space": 0.28, "other": 0.40},
+}
+
+
+def text_w(text: str, size: float, face: str = "serif") -> float:
+    em = EM[face]
+    kind = lambda c: "lower" if c.islower() else "upper" if c.isupper() else "digit" if c.isdigit() else "space" if c == " " else "other"  # noqa: E731
+    return sum(em[kind(c)] for c in text) * size
+
+
+def body_height(s: dict) -> float:
+    """Roughly the height left for a chart between the title and the source line (see .cbody in theme.css)."""
+    lines = len(s["title_lines"]) if s.get("title_lines") else max(1, math.ceil(text_w(s["title"], 72) * 1.05 / 1560))
+    return 1080 - 104 - 50 - lines * 72 * 1.08 - 64 - 128  # padding, kicker, title lines, title margin, footer room
+
+
+def need(cond: bool, s: dict, msg: str) -> None:
+    if not cond:
+        raise SystemExit(f"slide {s.get('id')}: {msg}")
+
+
+def bar_path(x: float, y: float, w: float, h: float, r: float = 6) -> str:
+    """A bar from a square baseline at x to a rounded data end at x + w."""
+    r = min(r, w, h / 2)
+    return (
+        f"M{x:.1f},{y:.1f}H{x + w - r:.1f}A{r:.1f},{r:.1f} 0 0 1 {x + w:.1f},{y + r:.1f}"
+        f"V{y + h - r:.1f}A{r:.1f},{r:.1f} 0 0 1 {x + w - r:.1f},{y + h:.1f}H{x:.1f}Z"
+    )
+
+
+BARS = {"label_size": 40, "value_gap": 22, "value_room": 250, "label_gap": 48}  # px; type sizes match theme.css
+
+
+def body_bars(s: dict) -> str:
+    """Two to four horizontal bars on faint full-length tracks: label left, value text at the bar's end.
+
+    With reveal: True the bars appear one at a time, top to bottom (the first is on screen when the slide opens).
+    """
+    bars, g, reveal = s["bars"], BARS, bool(s.get("reveal"))
+    n = len(bars)
+    need(2 <= n <= 4, s, f"bars: {n} bars, want 2 to 4")
+    for b in bars:
+        need(b["max"] > 0 and 0 <= b["value"] <= b["max"], s, f"bars: {b['label']!r} value {b['value']} outside 0..{b['max']}")
+    thick, gap = (90, 72) if n == 2 else (90, 52) if n == 3 else (80, 40)
+    x0 = round(min(max(max(text_w(b["label"], g["label_size"]) for b in bars) + g["label_gap"], 240), 760))
+    plot = CONTENT_W - x0 - g["value_room"]
+    height = n * thick + (n - 1) * gap
+    rows = []
+    for i, b in enumerate(bars):
+        y, cy = i * (thick + gap), i * (thick + gap) + thick / 2
+        w = plot * b["value"] / b["max"]
+        fill = f'<path class="bfill" d="{bar_path(x0, y, w, thick)}"/>' if w > 0 else ""
+        rows.append(
+            f'<g{step_attrs("bar accent" if b.get("accent") else "bar", i + 1, reveal)}>'
+            f'<text class="blabel" x="0" y="{cy:.1f}" data-solid data-owner="label{i}">{e(b["label"])}</text>'
+            f'<path class="btrack" d="{bar_path(x0, y, plot, thick)}" data-solid data-owner="bar{i}"/>{fill}'
+            f'<text class="bvalue" x="{x0 + w + g["value_gap"]:.1f}" y="{cy:.1f}" data-solid data-owner="bar{i}">'
+            f'{e(b.get("text", str(b["value"])))}</text></g>'
+        )
+    svg = (
+        f'<svg class="chart bars chart-box" width="{CONTENT_W}" height="{height}" viewBox="0 0 {CONTENT_W} {height}"'
+        f' overflow="visible">{"".join(rows)}</svg>'
+    )
+    axis = f'<p class="bars-axis" style="margin-left:{x0}px">{inline(s["axis"])}</p>' if s.get("axis") else ""
+    return f'<div class="cbody">{svg}{axis}</div>'
+
+
+# r: dot radius; offset: centre of the first dot from the row's centre line; stack: vertical step between runs that
+# would overlap; tally: room at the right for "0/3 → 2/3". Three stacked runs reach offset + 2 * stack + r = 41 px
+# from the centre line, inside half of a 90 px row, so stacks in neighbouring rows keep a gap.
+DOTS = {"label_size": 36, "label_gap": 64, "right": 40, "head": 64, "r": 12, "offset": 13, "stack": 8,
+        "axis_room": 64, "tally": 210}
+DOT_STYLES = ("muted", "accent")
+
+
+def stack_levels(xs: list[float], min_dx: float) -> list[int]:
+    """A level (0 = nearest the row's centre line) for each dot, so dots of one series that would overlap stack away
+    from the centre line instead of moving sideways. Every dot keeps its true x: equal answers sit exactly on top of
+    each other's position, and a dot is off the target line only when its answer is."""
+    levels = [0] * len(xs)
+    placed: list[tuple[float, int]] = []
+    for i in sorted(range(len(xs)), key=xs.__getitem__):
+        lvl = 0
+        while any(abs(xs[i] - x) < min_dx and lv == lvl for x, lv in placed):
+            lvl += 1
+        levels[i] = lvl
+        placed.append((xs[i], lvl))
+    return levels
+
+
+def dot(cls: str, cx: float, cy: float, r: float) -> str:
+    # A hollow (muted) dot draws its 4 px ring inside the radius, so both styles have the same outer size.
+    rr = r - 2 if cls == "muted" else r
+    return f'<circle class="dot {cls}" cx="{cx:.1f}" cy="{cy:.1f}" r="{rr}"/>'
+
+
+def body_dots(s: dict) -> str:
+    """A strip plot: one row per question, every run a dot on a (log) ratio axis, against a target line at 1.
+
+    Series 1 sits just above each row's centre line, series 2 just below. Every dot is drawn at its true value;
+    runs that would overlap stack away from the centre line (see stack_levels). Optional per row: "matched":
+    [series 1, series 2] runs that matched, shown at the right as "0/3 → 2/3". Optional "axis": a short line naming
+    the axis, top left. With reveal: True series 1 opens alone and series 2 (with its legend entry and the tally's
+    second number) comes on the next press.
+    """
+    g, reveal = DOTS, bool(s.get("reveal"))
+    series, rows, sc = s["series"], s["rows"], s["scale"]
+    need(len(series) == 2 and all(st in DOT_STYLES for _, st in series), s, "dots: series must be two [name, 'muted'|'accent'] pairs")
+    need(3 <= len(rows) <= 5, s, f"dots: {len(rows)} rows, want 3 to 5")
+    need(all(len(r["values"]) == 2 for r in rows), s, "dots: each row needs one list of values per series")
+    lo, hi, log = sc["min"], sc["max"], bool(sc.get("log"))
+    need(0 < lo < 1 < hi if log else lo < 1 < hi, s, "dots: the scale must span the target at 1 (and be > 0 when log)")
+    ticks = sc.get("ticks", [])
+    need(all(lo <= v <= hi for v, _ in ticks), s, "dots: a tick lies outside the scale")
+    tally = any("matched" in r for r in rows)
+    need(not tally or all(len(r.get("matched", [])) == 2 for r in rows), s, "dots: matched needs two counts on every row")
+
+    x0 = round(min(max(max(text_w(r["label"], g["label_size"]) for r in rows) + g["label_gap"], 240), 760))
+    plot = CONTENT_W - x0 - g["right"] - (g["tally"] if tally else 0)
+
+    def X(v: float) -> float:
+        v = min(max(v, lo), hi)
+        t = (math.log(v) - math.log(lo)) / (math.log(hi) - math.log(lo)) if log else (v - lo) / (hi - lo)
+        return x0 + t * plot
+
+    n = len(rows)
+    # Rows give way to a 2-line title, but never below the 90 px that three stacked runs per series need.
+    row_h = min(110, max(90, int((body_height(s) - g["head"] - g["axis_room"]) / n)))
+    top, bottom = g["head"], g["head"] + n * row_h
+    height = bottom + g["axis_room"]
+    grid = "".join(f'<line class="dgrid" x1="{X(v):.1f}" y1="{top}" x2="{X(v):.1f}" y2="{bottom}"/>' for v, _ in ticks if v != 1)
+    axis = f'<line class="daxis" x1="{x0}" y1="{bottom}" x2="{x0 + plot}" y2="{bottom}"/>'
+    tick_marks = "".join(f'<line class="daxis" x1="{X(v):.1f}" y1="{bottom}" x2="{X(v):.1f}" y2="{bottom + 10}"/>' for v, _ in ticks)
+    tick_text = "".join(
+        f'<text class="dtick" x="{X(v):.1f}" y="{bottom + 42}" data-solid>{e(t)}</text>' for v, t in ticks
+    )
+    target = (
+        f'<line class="dtarget" x1="{X(1):.1f}" y1="{top - 10}" x2="{X(1):.1f}" y2="{bottom}"/>'
+        f'<text class="dtarget-label" x="{X(1):.1f}" y="{top - 30}" data-solid>{e(s.get("target", ""))}</text>'
+    )
+    labels, guides, layers, tallies = [], [], [[], []], []
+    for i, row in enumerate(rows):
+        cy = top + (i + 0.5) * row_h
+        labels.append(f'<text class="dlabel" x="0" y="{cy:.1f}" data-solid data-owner="label{i}">{e(row["label"])}</text>')
+        if i % 2 == 0:  # a faint band behind every other row groups each row's two series
+            guides.append(f'<rect class="dband" x="{x0}" y="{cy - row_h / 2:.1f}" width="{plot}" height="{row_h}"/>')
+        guides.append(f'<line class="dguide" x1="{x0}" y1="{cy:.1f}" x2="{x0 + plot}" y2="{cy:.1f}"/>')
+        for k, values in enumerate(row["values"]):
+            side = -1 if k == 0 else 1  # series 1 stacks up from just above the centre line, series 2 down from below
+            xs = [X(v) for v in values]
+            for x, lvl in zip(xs, stack_levels(xs, 2 * g["r"] - 2)):
+                layers[k].append(dot(series[k][1], x, cy + side * (g["offset"] + lvl * g["stack"]), g["r"]))
+        if tally:
+            (a, b), runs = row["matched"], [len(v) for v in row["values"]]
+            second = f'<tspan{step_attrs("t2", 2, reveal)}> → {b}/{runs[1]}</tspan>'
+            tallies.append(
+                f'<text class="dtally" x="{CONTENT_W}" y="{cy:.1f}" data-solid data-owner="tally{i}">'
+                f'<tspan class="t1">{a}/{runs[0]}</tspan>{second}</text>'
+            )
+    plot_box = f'<rect class="dplot" x="{x0}" y="{top}" width="{plot}" height="{bottom - top}" data-solid data-owner="plot"/>'
+    dots_svg = "".join(f'<g{step_attrs("dseries", k + 1, reveal)}>{"".join(layer)}</g>' for k, layer in enumerate(layers))
+    # The axis name sits top left, over the label column, level with the target's label.
+    axis_title = f'<text class="daxis-title" x="0" y="{top - 30}" data-solid>{e(s["axis"])}</text>' if s.get("axis") else ""
+    svg = (
+        f'<svg class="chart dots" width="{CONTENT_W}" height="{height}" viewBox="0 0 {CONTENT_W} {height}" overflow="visible"'
+        f'>{plot_box}{"".join(g for g in guides if "dband" in g)}{grid}{"".join(g for g in guides if "dband" not in g)}'
+        f'{axis}{tick_marks}{target}{axis_title}{"".join(labels)}{tick_text}'
+        f'{"".join(tallies)}{dots_svg}</svg>'
+    )
+    legend = "".join(
+        f'<span{step_attrs("ditem", k + 1, reveal)} data-solid><svg class="swatch" width="36" height="36" aria-hidden="true">'
+        f'{dot(style, 18, 18, g["r"])}</svg>{e(name)}</span>'
+        for k, (name, style) in enumerate(series)
+    )
+    return f'<div class="cbody"><div class="dots-box chart-box"><div class="dlegend">{legend}</div>{svg}</div></div>'
+
+
+GRAPH = {"r": 32, "inset_x": 180, "label_dy": 74, "sub_dy": 38, "legend_h": 56}
+NODE_KINDS = ("certified", "drafted")
+
+
+def body_graph(s: dict) -> str:
+    """A small node-link diagram. x, y (0..1) place each circle's centre inside the body, inset so that a node at
+    0 or 1 keeps its circle and label on the slide. Edges join circle centres and are drawn under the nodes.
+
+    With reveal: True every node opens drafted (with all edges); one press lights up the certified ones.
+    """
+    g, reveal = GRAPH, bool(s.get("reveal"))
+    nodes, edges = s["nodes"], s.get("edges", [])
+    ids = [nd["id"] for nd in nodes]
+    need(5 <= len(nodes) <= 12, s, f"graph: {len(nodes)} nodes, want 5 to 12")
+    need(len(set(ids)) == len(ids), s, "graph: duplicate node id")
+    for nd in nodes:
+        need(nd.get("kind") in NODE_KINDS, s, f"graph: node {nd['id']!r} kind must be one of {NODE_KINDS}")
+        need(0 <= nd["x"] <= 1 and 0 <= nd["y"] <= 1, s, f"graph: node {nd['id']!r} x, y must be in 0..1")
+    for a, b in edges:
+        need(a in ids and b in ids, s, f"graph: edge {a!r}-{b!r} names an unknown node")
+
+    pos = {nd["id"]: (nd["x"] * 100, nd["y"] * 100) for nd in nodes}
+    lines = "".join(
+        f'<line class="gedge" x1="{pos[a][0]:.2f}%" y1="{pos[a][1]:.2f}%" x2="{pos[b][0]:.2f}%" y2="{pos[b][1]:.2f}%"/>'
+        for a, b in edges
+    )
+
+    def node(nd: dict) -> str:
+        x, y = pos[nd["id"]]
+        own = f'data-solid data-owner="{e(nd["id"])}"'
+        sub = (
+            f'<text class="gsub" x="{x:.2f}%" y="{y:.2f}%" dy="{g["label_dy"] + g["sub_dy"]}" {own}>{e(nd["sub"])}</text>'
+            if nd.get("sub") else ""
+        )
+        lit = nd["kind"] == "certified" and reveal
+        return (
+            f'<g{step_attrs("gnode " + nd["kind"] + (" lightup" if lit else ""), 2 if lit else 1, reveal, custom=True)}>'
+            f'<circle cx="{x:.2f}%" cy="{y:.2f}%" r="{g["r"]}" {own}/>'
+            f'<text class="glabel" x="{x:.2f}%" y="{y:.2f}%" dy="{g["label_dy"]}" {own}>{e(nd["label"])}</text>{sub}</g>'
+        )
+
+    # Drafted first, so certified nodes and their labels sit on top.
+    drawn = "".join(node(nd) for nd in sorted(nodes, key=lambda nd: nd["kind"] == "certified"))
+    svg = f'<svg class="chart graph" width="100%" height="100%" overflow="visible">{lines}{drawn}</svg>'
+    items = []
+    for kind, text in s.get("legend", []):
+        need(kind in NODE_KINDS, s, f"graph: legend kind {kind!r} must be one of {NODE_KINDS}")
+        step = 2 if reveal and kind == "certified" else 1
+        items.append((step, f'<span{step_attrs("gitem " + kind, step, reveal)} data-solid><svg class="swatch" width="40" height="40"'
+                            f' aria-hidden="true"><circle cx="20" cy="20" r="16"/></svg>{e(text)}</span>'))
+    # Items that are on screen from the start come first, so a later one never leaves a gap in front of them.
+    legend = f'<div class="glegend">{"".join(h for _, h in sorted(items, key=lambda t: t[0]))}</div>' if items else ""
+    # The inset keeps room under the lowest circles for their label (and sub line), then for the legend row.
+    bottom = g["label_dy"] + (g["sub_dy"] if any(nd.get("sub") for nd in nodes) else 0) + 14 + (g["legend_h"] if items else 0)
+    inset = f'left:{g["inset_x"]}px;right:{g["inset_x"]}px;top:{g["r"] + 6}px;bottom:{bottom}px'
+    return f'<div class="cbody gbody chart-box"><div class="gplot" style="{inset}">{svg}</div>{legend}</div>'
+
+
 LAYOUTS = {
     "title": body_title,
     "points": body_points,
@@ -371,6 +662,9 @@ LAYOUTS = {
     "spectrum": body_spectrum,
     "claims": body_claims,
     "summary": body_summary,
+    "bars": body_bars,
+    "dots": body_dots,
+    "graph": body_graph,
 }
 
 # ---------------------------------------------------------------------------------------------- slide
@@ -441,6 +735,8 @@ def build() -> Path:
     init = (
         "Reveal.initialize({width:1920,height:1080,margin:0,minScale:0.1,maxScale:3,center:false,"
         "controls:false,"
+        # ?final opens every slide with all its reveal steps shown (a full-slide preview, as shoot.py captures).
+        "fragments:!/[?&]final(&|$)/.test(location.search),"
         "progress:true,slideNumber:'c/t',hash:true,transition:'fade',transitionSpeed:'fast',"
         "backgroundTransition:'none',plugins:[RevealNotes]});"
     )

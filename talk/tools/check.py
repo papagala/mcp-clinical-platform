@@ -3,6 +3,8 @@
 Checks: slide count, no external script/CSS/font requests, no leaked attr_list braces or double-escaped
 ampersands, reveal.js and the notes plugin inlined exactly once, every factual slide has a source line and
 sourced notes, visible words per slide (title excluded), theme contrast, and optional drift checks (deck/drift.py).
+Visible words include chart text drawn in SVG <text> (bars, dots, graph) and every reveal step, as on the final step;
+a chart slide whose own labels are missing from the count fails, so the word cap can't silently skip a chart.
 Limits come from DECK in deck/content.py: max_slides, max_words.
 Usage: uv run --no-project --python 3.12 tools/check.py
 """
@@ -108,6 +110,15 @@ def words(text: str) -> int:
     return len(WORD.findall(text))
 
 
+# The text each chart layout draws itself, from deck/content.py, to prove the HTML walk counted the SVG.
+CHART_TEXT = {
+    "bars": lambda s: [b["label"] for b in s["bars"]] + [b.get("text", str(b["value"])) for b in s["bars"]] + [s.get("axis", "")],
+    "dots": lambda s: [r["label"] for r in s["rows"]] + [name for name, _ in s["series"]]
+    + [t for _, t in s["scale"].get("ticks", [])] + [s.get("target", ""), s.get("axis", "")],
+    "graph": lambda s: [n["label"] for n in s["nodes"]] + [n.get("sub", "") for n in s["nodes"]] + [t for _, t in s.get("legend", [])],
+}
+
+
 # ---------------------------------------------------------------------------------------------- contrast
 
 
@@ -192,6 +203,9 @@ def main() -> int:
         notes_src = bool(re.search(r"https://\S+|~/\S+|/Users/\S+", s["notes"]))
         if s["factual"] and not (has_source and notes_src):
             problems.append("factual slide without source line and sourced notes")
+        src = SLIDES[i - 1] if len(slides) == len(SLIDES) else {}
+        if src.get("layout") in CHART_TEXT and words(s["visible"]) < words(" ".join(CHART_TEXT[src["layout"]](src))):
+            problems.append("chart text missing from the visible word count")
         for href in s["links"]:
             if not href.startswith("https://"):
                 problems.append(f"non-https link {href}")
