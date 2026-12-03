@@ -460,6 +460,7 @@ def body_bars(s: dict) -> str:
     the axis title (what is counted) under those. No track behind a bar: a track reads as "out of" a maximum.
 
     With reveal: True the bars appear one at a time, top to bottom (the first is on screen when the slide opens).
+    An optional caption sits under the axis title and appears with the last bar.
     """
     bars, sc, g, reveal = s["bars"], s["scale"], BARS, bool(s.get("reveal"))
     n, hi, ticks = len(bars), s["scale"]["max"], s["scale"].get("ticks", [])
@@ -500,7 +501,7 @@ def body_bars(s: dict) -> str:
         f' overflow="visible">{grid}{base}{labels}{"".join(rows)}</svg>'
     )
     axis = f'<p class="bars-axis" style="margin-left:{x0}px">{inline(s["axis"])}</p>' if s.get("axis") else ""
-    return f'<div class="cbody">{svg}{axis}</div>'
+    return f'<div class="cbody">{svg}{axis}{caption_html(s, step_attrs("cap", max(at), reveal))}</div>'
 
 
 # r: dot radius; offset: centre of the first dot from the row's centre line; stack: vertical step between runs that

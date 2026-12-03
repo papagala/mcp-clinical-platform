@@ -351,6 +351,7 @@ html.theme-dark { --mark-muted: color-mix(in srgb, var(--muted) 65%, var(--bg));
 .chart .gedge { stroke: var(--muted); stroke-width: 2; }
 .chart .glink { font-size: 28px; fill: var(--body); text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 10px; stroke-linejoin: round; }
 .gbody .cap { align-self: flex-start; }
+.cbody > .cap { margin-top: 48px; }
 .gnode rect, .gitem.drafted rect { fill: var(--surface); stroke: var(--muted); stroke-width: 2; }
 .chart .gnode.plain .glabel { fill: var(--ink); }
 .chart .glabel, .chart .gsub { text-anchor: middle; }
