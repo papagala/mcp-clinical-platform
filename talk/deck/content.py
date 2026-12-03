@@ -383,7 +383,7 @@ SLIDES = [
         "title": "To evaluate an agent, change one thing",
         "steps": [
             ["Gold answers", "an answer key, checked\u00a0by\u00a0code"],
-            ["Change one thing", "with vs without ontology\u00a0tools"],
+            ["One variable", "with vs without ontology\u00a0tools"],
             ["Three runs each", "same answer every time?"],
             ["Count the cost", "dollars, tokens, tool calls"],
         ],
@@ -426,7 +426,7 @@ SLIDES = [
             ["No ontology, 24 clear: Opus 72/72, Haiku 71/72", "Haiku 35× cheaper"],
             [
                 "5 vague: Opus 8/15, Haiku 6/15 matched ours",
-                "Later\u00a0stay\u00a022,261; same\u00a0admission\u00a06,942; 48\u00a0h:\u00a03,633",
+                "22,261 vs 6,942 vs 3,633",
             ],
             ["Same question, three runs: two answers", "Opus, no ontology"],
         ],
@@ -455,15 +455,15 @@ SLIDES = [
     {
         "id": "eval-ontology",
         "layout": "table",
-        "kicker": "Results · with the ontology · full MIMIC-IV",
+        "kicker": "Matched the agreed answer · full MIMIC-IV",
         "title": "Meaning helped where the question was open. It cost time.",
         "title_lines": ["Meaning helped where the question was open.", "It cost time."],
         "columns": ["Without ontology", "With ontology"],
         "rows": [
-            ["Clear questions, Opus", "72/72", "72/72"],
-            ["Vague, matched ours: Opus", "8/15", "15/15"],
-            ["Vague, matched ours: Haiku", "6/15", "11/15"],
-            ["Seconds per run, Opus", "18", "196"],
+            ["Clear, Opus", "72/72", "72/72"],
+            ["Vague, Opus", "8/15", "15/15"],
+            ["Vague, Haiku", "6/15", "11/15"],
+            ["Seconds, Opus", "18", "196"],
         ],
         "accent_last": True,
         "factual": True,
@@ -500,7 +500,7 @@ SLIDES = [
         "columns": ["Without ontology", "With ontology"],
         "rows": [
             ["ICU readmissions", "6,942 or 22,261", "3,633, every run"],
-            ["Mortality, high lactate", "18.1% to 21.9%", "20.4%, every run"],
+            ["High-lactate deaths", "18.1% to 21.9%", "20.4%, every run"],
             ["Patients on pressors", "19,582 or 20,385", "20,385, every run"],
             ["Average miss", "77%", "0%"],
         ],
@@ -559,7 +559,7 @@ SLIDES = [
         "kicker": "Your turn",
         "title": "Three things to try this week",
         "claims": [
-            ["Run it: `make create`, `make ports`, `make ontology-seed`", "Then edit one agent's YAML"],
+            ["Run it: `make create`, `make ports`, `make ontology-seed`", "Then edit one agent"],
             ["Write one definition; change it by pull request", "Not in a prompt"],
             ["Five questions, gold answers, three runs each", "Measure before you build"],
         ],
