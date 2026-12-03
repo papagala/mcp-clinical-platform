@@ -26,7 +26,7 @@ Average the blood lactate in a clinical database by matching the test's label (`
 |---|---|
 | [`index.html`](index.html) | The guided demo: the story and copy-paste prompts. Open it in a browser, or `python3 -m http.server 8000`. |
 | [`deep-dive.html`](deep-dive.html) | Technical detail: Claude Code config, how the gate is enforced, what broke along the way. Most of it predates the ontology layer; for setup, the [Quickstart](#quickstart) below is current. |
-| [`talk/`](talk/) | Source of the deck for *Access Is Not Understanding*; `make -C talk run` builds and serves it (see [`talk/README.md`](talk/README.md)). [`slides.html`](slides.html) is the earlier talk, *From Ideas to Agents*. |
+| [`talk/`](talk/) | Source of the deck *Build Agents You Can Check*; `make -C talk run` builds and serves it (see [`talk/README.md`](talk/README.md)). [`slides.html`](slides.html) is the built copy: open it in a browser, press `S` for speaker notes. After editing, `make -C talk check && cp talk/build/slides.html slides.html`. The earlier talk, *From Ideas to Agents*, is in `main`'s history. |
 | [`eval/`](eval/README.md) | The agentic eval: the same agent with and without the ontology. |
 
 ---
@@ -174,7 +174,7 @@ Clone with `-b feat/auto-ontology` until that branch is merged: `main` doesn't h
 |---|---|---|
 | `make create` | about 40 min on a fresh machine | Refuses to start if either key is missing or still the template placeholder. Mostly serial image pulls (about 3 GB). It deletes any old cluster first, so expect the pulls again on every run. All six ArgoCD apps should end `Synced/Healthy`. |
 | `make ports` | seconds | Prints the Auto Ontology and ArgoCD admin passwords. If `:4000` answers empty right after a first `make create`, the gateway proxy wasn't up yet: run `make ports` again. |
-| `make ontology-seed` | about {{COMPILE_MINUTES}} min on first run | Waits for Auto Ontology to draft {{TERMS_DRAFTED}} terms, then certifies 5 terms and 8 SQL definitions. Idempotent. |
+| `make ontology-seed` | about 45 min on first run | Waits for Auto Ontology to draft 31 terms, then certifies 5 terms and 8 SQL definitions. Idempotent. |
 | `make registry-seed` | seconds | Publishes 4 servers and 2 agents. Idempotent. |
 
 > **ArgoCD deploys from GitHub, not from your working copy.** The `m3` and `auto-ontology` Applications track the `feat/auto-ontology` branch of `papagala/mcp-clinical-platform` (they switch to `HEAD` on merge). To change what they deploy, fork the repo and point `repoURL` at your fork. The gateway resources, the agents and `clinical-definitions.yaml` are applied from your local files.
@@ -263,7 +263,7 @@ Claude Code assets in this repo: [`clinical-analyst`](.claude/agents/clinical-an
 | Step | Who | What happens |
 |---|---|---|
 | **Ingest** | Auto Ontology | Reads the schema and profiles values of m3's SQLite file (31 tables, 342 columns). |
-| **Draft** | Auto Ontology, with NVIDIA's models | Semantic compilation proposes terms, column mappings and joins: {{TERMS_DRAFTED}} terms. |
+| **Draft** | Auto Ontology, with NVIDIA's models | Semantic compilation proposes terms, column mappings and joins: 31 terms. |
 | **Certify** | A person, in a pull request | [`ontology/clinical-definitions.yaml`](ontology/clinical-definitions.yaml) holds what the words mean here and the SQL that computes them. `make ontology-seed` attaches each entry to the drafted term for its table and marks the description and SQL certified. |
 
 What is certified today (MIMIC-IV demo, 100 patients, 275 admissions, 140 ICU stays):
@@ -379,7 +379,24 @@ Each bare answer is a defensible reading. Only one is the definition the house c
 
 **The eval tested the definitions too.** The first bare run found two phenylephrine itemids (229630, 229632) missing from the five-item mimic-code vasopressor list and from the first certified definition. The definition was corrected; the demo count stayed at 52, because neither itemid has a row in the demo. A definition certified on a sample needs checking against the full data: the sample can lack codes the full data uses.
 
-**Ontology-arm results:** {{ONTOLOGY_ARM_RESULTS}}
+### Ontology-arm results
+
+Same agent, same questions, plus Auto Ontology's seven read-only meaning tools (29 questions × 3 runs per arm and model, full MIMIC-IV v2.2):
+
+| | Opus 5.5 bare | Opus 5.5 + ontology | Haiku 5.5 bare | Haiku 5.5 + ontology |
+|---|---|---|---|---|
+| Well-posed questions (24 × 3) | 72/72 | 72/72 | 71/72 | 72/72 |
+| Underspecified (5 × 3), agreement with the house definition | 8/15 | **15/15** | 6/15 | **11/15** |
+| Consistency (same answer on every rep) | 26 of 29 | **29 of 29** | 24 of 29 | 23 of 29 |
+| Seconds per run | 18 | 196 | 10 | 141 |
+| Cost per run (list price) | $0.14 | $0.20 | $0.004 | $0.005 |
+
+How to read it:
+
+- **Well-posed questions:** nothing to add; both arms sit at the ceiling.
+- **Underspecified questions:** the agent looked up the certified definition and used it. "ICU readmissions" went from 0/3 to 3/3 on Opus, answering 3,633 every time. Gold here *is* the house definition, so this measures that agents used the meaning we wrote down, not that the meaning is true.
+- **It costs time:** every lookup calls NVIDIA's hosted models through `check_answerable`, so runs were about 11× slower (and ~40% more expensive on Opus). Haiku's consistency did not improve.
+- **Small sample:** 15 runs per cell on the underspecified questions. Treat the direction as the finding, not the decimals.
 
 **Known confound:** the arms differ in the meaning tools *and* in the short prompt note that announces them (in [`run_eval.py`](eval/run_eval.py)). Without the note an agent may never call the tools, so any lift belongs to the pair, not to the tools alone.
 

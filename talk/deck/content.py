@@ -62,12 +62,8 @@ SLIDES = [
             "- If asked where to check the eval numbers: they're aggregates from eval/results/, which stays on my "
             "laptop because it's built from credentialed rows. eval/README.md has the method and the commands to "
             "reproduce them with your own access.",
-            "LIVE PLACEHOLDERS: {{ONTOLOGY_ARM_HEADLINE}}, {{CLAUDE_ROUTE}}, {{ASK_RACE_RESULT}}, "
-            "{{ANSWERABLE_COVERAGE}}, {{MEDICAL_AGENT_ANSWER}}, {{OPS_RESULT}}, {{CONTEXT_ID}}. Fill the "
-            "ontology-arm headline from eval/results/report.md once the ontology arm has run, or with 'not run yet' "
-            "if it hasn't. {{CLAUDE_ROUTE}} is the route the eval's Claude calls took (eval-method notes): name it "
-            "only after checking it against PhysioNet's guidance on online models. Fill the rest from one rehearsal: "
-            "make ports, make ontology-seed, make status, then the demo end to end.",
+            "Live values on the slides come from the 2–3 December rehearsal and the eval report. The approval "
+            "link's context id is new every run: copy it from the tool output, or run make approve.",
         ],
         "sources": [EVAL, MIMIC_FULL, DEFS, RESULTS],
     },
@@ -326,15 +322,21 @@ SLIDES = [
             "through the gateway with kagent_invoke_agent. Ask medical-data-agent for the average blood lactate. It "
             "finds the certified blood_lactate_mmol_l, and ask_question, Auto Ontology's own model, writes SQL from "
             "that definition and shows it. Nobody reviews that SQL, which is why the definition underneath had to "
-            "be. It answers {{MEDICAL_AGENT_ANSWER}}; expect 2.41.",
+            "be. At rehearsal it answered 2.41 mmol/L, named blood_lactate_mmol_l, and showed the SQL.",
             "Then clinical-ops-agent: of ICU stays with a first-day lactate above 2, how many died in hospital? The "
             "curated tools can't join that, so it's told to reuse the certified hyperlactatemia_day1 and "
             "in_hospital_mortality SQL, name the join as new, and call execute_mimic_query. Blocked. Open the link, "
-            "read the SQL, approve. Expect 10 of 42: {{OPS_RESULT}}.",
+            "read the SQL, approve. At rehearsal it called check_answerable, read four certified definitions, and "
+            "its pending SQL reused first_day_max_lactate word for word; only the join to admissions was new. "
+            "Approved, that query returns 10, of 42 stays.",
+            "Two things it taught me while rehearsing. With a name-search tool available, the small model searched "
+            "'lactate', found nothing, and wrote LIKE '%lactate%', the slide-5 trap; I took the tool away rather "
+            "than hoping the prompt would be obeyed. And when the lookup failed under load, it guessed a join on "
+            "hadm_id. Both times the gate held the query for a human, which is the point of the gate.",
             "Reuse certified meaning; gate the SQL the agent writes itself. The gate is about who wrote the "
             "question, and who defined what it means.",
             "- Print the approval link in full: "
-            "http://localhost:8090/agents/kagent/clinical-ops-agent/chat/{{CONTEXT_ID}}. A path segment, not "
+            "http://localhost:8090/agents/kagent/clinical-ops-agent/chat/<context_id>. A path segment, not "
             "?session=. make approve opens it too.",
             "- If it wrote more than the join, say so: that's exactly what you're approving. If the live number "
             "isn't 10 of 42, that difference is what the approver is there to read.",
@@ -359,16 +361,16 @@ SLIDES = [
         "question": "What ED triage acuity (ESI) did these patients arrive with?",
         "chain": ["question", "check_answerable", "decline"],
         "line": "ESI is the nurse's 1–5 triage score. No triage data here, so the agent says so.",
-        "small": "Rehearsal: {{ANSWERABLE_COVERAGE}}",
+        "small": "Rehearsal: coverage 0.5: patients yes, triage no",
         "factual": True,
         "notes": [
             "About 30 seconds. Slide only: don't run it live.",
             "A grounded agent should also know where the ground ends. ESI is the score a triage nurse gives on "
-            "arrival, and this dataset has no triage records. In rehearsal, ontology_check_answerable said "
-            "{{ANSWERABLE_COVERAGE}}, so the agent says so instead of inventing an answer.",
+            "arrival, and this dataset has no triage records. In rehearsal, ontology_check_answerable came back "
+            "with coverage 0.5: it matched 'patients' and nothing for 'triage acuity', so the agent says so instead "
+            "of inventing an answer. Honest detail: that score counts column mappings only, so treat it as a hint.",
             "In the eval, on full MIMIC-IV, both models declined all three unanswerable questions every run. Strong "
             "models already say 'I can't' here. Test it anyway, which is the next idea.",
-            "- Fill {{ANSWERABLE_COVERAGE}} from the rehearsal run, in the tool's own words, six words at most.",
         ],
         "sources": [MIMIC, QUESTIONS],
     },
@@ -398,10 +400,12 @@ SLIDES = [
             "meaning tools. Same model, same base prompt, same 30-turn budget. I'm a physicist; an experiment "
             "changes one thing. Three runs each, because an agent that gives two answers to one question is telling "
             "you something. And count the cost.",
-            "Admit your confound: the ontology version's prompt adds three sentences that announce the tools, call "
-            "them certified, and say look words up first. Any lift belongs to the tools and the note together.",
-            "The database ran on my laptop; the model is hosted, so query results went to Claude, through "
-            "{{CLAUDE_ROUTE}}. The ontology was certified on the open demo, so nothing credentialed reached NVIDIA.",
+            "Admit your confound: the ontology version's prompt adds four sentences that announce the tools, call "
+            "them certified, say how to look words up, and to do it first. Any lift belongs to the tools and the "
+            "note together.",
+            "The database ran on my laptop; the model is hosted, so query results went to Claude, through my Claude "
+            "Code route, which I confirmed is approved under my PhysioNet data use agreement. Check yours before you "
+            "do this. The ontology was certified on the open demo, so nothing credentialed reached NVIDIA.",
             "- Say 'version', not 'arm'.",
         ],
         "sources": [EVAL, QUESTIONS, ["run_eval.py", REPO + "eval/run_eval.py"], MIMIC_FULL],
@@ -418,7 +422,7 @@ SLIDES = [
                 "5 vague: Opus 8/15, Haiku 6/15 matched ours",
                 "Later\u00a0stay\u00a022,261; same\u00a0admission\u00a06,942; 48\u00a0h:\u00a03,633",
             ],
-            ["With the ontology: {{ONTOLOGY_ARM_HEADLINE}}", "Same model"],
+            ["Same question, three runs: two answers", "Opus, no ontology"],
         ],
         "factual": True,
         "notes": [
@@ -433,20 +437,48 @@ SLIDES = [
             "definition 8 of 15 times for Opus, 6 of 15 for Haiku, and changed answers between runs. That's the "
             "opening question: Opus said 6,942 once, later stays in the same admission, and 22,261 twice, any later "
             "ICU stay. Ours, back within 48 hours, is 3,633. None of that SQL is wrong. The question was open.",
-            "With the ontology: {{ONTOLOGY_ARM_HEADLINE}}. A lift on the vague five means the agent used our "
-            "written-down definition; gold there is that same definition, so it shows consistency, not truth. No "
-            "lift means a strong model didn't need it; NVIDIA says as much: with one well-modelled source and fixed "
-            "questions, direct SQL may be enough. Either way, you only know because you measured.",
+            "So the open question is: does written-down meaning fix that? Next slide.",
             "- Say 'matched our definition', never 'accuracy', for the vague five. Gold there is a house choice, not "
             "the truth.",
-            "- Fill {{ONTOLOGY_ARM_HEADLINE}} in four words or fewer, for example 'not run yet', 'no lift' or 'vague "
-            "14/15, clear unchanged', so the slide stays within 45 words and the line doesn't wrap. If it hasn't "
-            "run, say 'not run yet' plainly and drop the lift sentences.",
             "- Where to check: these are aggregates from eval/results/report.md, kept on my laptop because it's "
             "built from credentialed data; eval/README.md has the method.",
             "- About minute 20.",
         ],
         "sources": [EVAL, MIMIC_FULL, NVIDIA_AO, RESULTS],
+    },
+    {
+        "id": "eval-ontology",
+        "layout": "table",
+        "kicker": "Results · with the ontology",
+        "title": "Meaning helped where the question was open. It cost time.",
+        "title_lines": ["Meaning helped where the question was open.", "It cost time."],
+        "columns": ["Without ontology", "With ontology"],
+        "rows": [
+            ["Clear questions, Opus", "72/72", "72/72"],
+            ["Vague, matched ours: Opus", "8/15", "15/15"],
+            ["Vague, matched ours: Haiku", "6/15", "11/15"],
+            ["Seconds per run, Opus", "18", "196"],
+        ],
+        "accent_last": True,
+        "factual": True,
+        "notes": [
+            "About 90 seconds.",
+            "Same agent, same questions, plus the ontology's lookup tools. On the clear questions: nothing to add, "
+            "both versions at the ceiling. On the vague ones, the agent went and found our definition: Opus matched "
+            "it 15 of 15 times instead of 8, and gave the same answer on every run of every question, 29 of 29 "
+            "instead of 26. Haiku went from 6 to 11 of 15, but it was a little less consistent, not more.",
+            "Read that carefully. Gold on the vague five is our own house definition, so this measures that agents "
+            "used the meaning we wrote down, not that the meaning is true. That is exactly what a governed "
+            "definition is for: everyone gets the same number for the same words.",
+            "And it isn't free. Every lookup calls NVIDIA's hosted models, so a run took about 196 seconds instead "
+            "of 18 for Opus, and cost about 40% more. Small sample, too: 15 runs per cell on the vague questions, "
+            "and the ontology version's prompt had a four-sentence note the other didn't. Report all of that; "
+            "that's what makes a result believable.",
+            "- Say 'matched our definition', never 'accuracy', for the vague rows.",
+            "- If asked for overall numbers: Opus 92% to 100%, Haiku 88.5% to 95.4%, all 29 questions, three runs "
+            "each.",
+        ],
+        "sources": [EVAL, RESULTS, MIMIC_FULL],
     },
     {
         "id": "eval-me",

@@ -1,4 +1,4 @@
-# Access Is Not Understanding
+# Build Agents You Can Check
 
 A short talk, written once in `deck/content.py` and rendered two ways: a self-contained browser deck
 (`build/slides.html`) and native Google Slides.
@@ -24,3 +24,5 @@ make gslides ID=<id> PPTX=1        # also download build/<title>.pptx
 ```
 
 Rebuilding replaces every slide, so edit `deck/content.py`, not the slides.
+
+The repo root's `slides.html` is a published copy: after `make check`, run `cp build/slides.html ../slides.html`.

@@ -113,7 +113,7 @@ Two failure modes that look like bugs but aren't:
 
 The fourth MCP server: clinical terms mapped onto MIMIC-IV columns, with reviewed SQL definitions. *Auto* covers the first draft; people certify the rest.
 
-- **Draft → certify.** Auto Ontology drafts terms, column mappings and joins from the schema on its own. `make ontology-seed` turns compilation on, waits for the draft (~{{COMPILE_MINUTES}} min, {{TERMS_DRAFTED}} terms), then certifies `ontology/clinical-definitions.yaml`: 5 terms, 8 SQL definitions. Idempotent.
+- **Draft → certify.** Auto Ontology drafts terms, column mappings and joins from the schema on its own. `make ontology-seed` turns compilation on, waits for the draft (~45 min, 31 terms), then certifies `ontology/clinical-definitions.yaml`: 5 terms, 8 SQL definitions. Idempotent.
 - **Change clinical meaning with a pull request to `ontology/clinical-definitions.yaml`, not in a prompt.** SQLite dialect. No clinician has signed these definitions yet — say so whenever you call them certified (in the live demo, once, the first time; the `/demo` skill does this).
 - **Same data as m3.** `patches/mimic-sqlite.yaml` copies the SQLite file from m3's image into backend and ingestion, `chmod 444`: Auto Ontology can read it and physically cannot change it.
 - **NVIDIA's chart, unmodified.** `deploy/auto-ontology/kustomization.yaml` renders the NGC chart and adds three additive patches (`mimic-sqlite`, `oauth-sidecar`, `postgres-connections`) plus one resource (`ontology-mcp.yaml`: the same 9 tools for agents, identity layer swapped in `ontology-mcp/agent_identity.py`). Patch additively; don't fork the chart.

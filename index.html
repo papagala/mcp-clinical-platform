@@ -296,7 +296,7 @@ claude                   # open Claude Code here, in the repo folder</pre><butto
       <p>Turns on Auto Ontology's drafting, gives the agents their own read-only account (a
       30-day token kept in a Kubernetes Secret), waits for the draft, then certifies
       <code>ontology/clinical-definitions.yaml</code>: 5 terms, 8 SQL definitions.</p>
-      <p class="sub">The draft took about {{COMPILE_MINUTES}} minutes and produced {{TERMS_DRAFTED}}
+      <p class="sub">The draft took about 45 minutes and produced 31
       terms. Safe to run again.</p>
     </div>
     <div class="move">
@@ -565,7 +565,13 @@ claude                   # open Claude Code here, in the repo folder</pre><butto
 
   <div class="note good">
     <span class="lab">Ontology arm: the same agent with the meaning tools</span>
-    <p>{{ONTOLOGY_ARM_RESULTS}}</p>
+    <p>Clear questions: no change, both versions at the ceiling (Opus 72/72 either way). Vague
+    questions, matching our house definition: Opus <strong>8/15 → 15/15</strong>, Haiku
+    <strong>6/15 → 11/15</strong>; "ICU readmissions" went from 0/3 to 3/3 on Opus, answering 3,633
+    every time. Opus also gave the same answer on all 29 questions in every run (26 without). The
+    cost: runs were about 11× slower, because every lookup calls NVIDIA's hosted models. Gold on the
+    vague questions is our own definition, so this shows agents used the meaning we wrote down, not
+    that it is true. Small sample: 15 runs per cell.</p>
   </div>
   <p class="narrow" style="font-size:14.5px">Design, caveats and how to run it:
   <a href="eval/README.md">eval/README.md</a>. One model family only, and a strong model already

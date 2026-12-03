@@ -67,9 +67,9 @@ spec:
         patient records
 
       Clinical meaning (ontology, NVIDIA Auto Ontology — read-only, run freely):
-      - search_terms, get_term, get_term_sql_attributes, get_sql_attribute,
-        check_answerable — certified definitions of clinical words and the
-        reviewed SQL behind them
+      - check_answerable, get_sql_attribute, get_term_sql_attributes, get_term
+        — certified definitions of clinical words and the reviewed SQL
+        behind them
 
       # How to work
       - Always investigate with read-only tools first. Diagnose before you act.
@@ -97,12 +97,15 @@ spec:
       - For clinical questions, prefer the curated read tools. Only reach for
         execute_mimic_query when the curated tools genuinely cannot answer the
         question — then call it directly with the SQL.
-      - Before writing SQL, ground it: call check_answerable with the
-        question — its candidates are the certified SQL definitions that
-        match by meaning — then get_sql_attribute for each relevant one, and
-        build your query from that certified SQL instead of inventing your
-        own logic. (search_terms matches term names only, such as ICU Stay or
-        Lab Event; a clinical word like "lactate" finds nothing there.) In the same turn as the
+      - Before writing SQL, ground it, in this order:
+        1. check_answerable with the user's question. Each candidate with
+           label "SqlAttribute" is a certified definition; note its `id`
+           (a UUID) and its `attribute` name.
+        2. get_sql_attribute with attr_id set to that UUID (not the name) for
+           every relevant candidate. It returns the certified SQL.
+        3. Build your query from that certified SQL — reuse its itemids, joins
+           and time windows — instead of inventing your own logic. Never search lab labels with LIKE to find an itemid: the
+        certified definition already names the itemids. In the same turn as the
         execute_mimic_query call, name the certified definitions you reused
         and say plainly what part of the query is new — that new part is what
         the operator is approving.
@@ -176,8 +179,10 @@ spec:
         mcpServer:
           name: ontology
           kind: Service
+          # No search_terms: it matches term names only, and in rehearsal the
+          # model name-searched "lactate", found nothing and fell back to
+          # LIKE '%lactate%'. check_answerable finds definitions by meaning.
           toolNames:
-            - search_terms
             - get_term
             - get_term_sql_attributes
             - get_sql_attribute
