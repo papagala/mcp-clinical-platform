@@ -304,7 +304,7 @@ svg.hits .miss { fill: none; stroke: var(--muted); stroke-width: 4; }
 /* Charts (bars, dots, graph): the section becomes a column so the chart body fills the space between the title
    and the source line (!important: reveal.js sets display:block inline). SVG is drawn 1:1, so the sizes below are
    the sizes on the slide. */
-.reveal .slides > section.present:is(.l-bars, .l-dots, .l-graph) { display: flex !important; flex-direction: column; }
+.reveal .slides > section.present:is(.l-bars, .l-dots, .l-graph, .l-lanes) { display: flex !important; flex-direction: column; }
 .cbody { flex: 1 1 0; min-height: 480px; margin-bottom: 128px; display: flex; flex-direction: column; justify-content: center; }
 .chart { display: block; overflow: visible; }
 .chart text { font-family: var(--sans); fill: var(--body); dominant-baseline: central; }
@@ -349,7 +349,10 @@ html.theme-dark { --mark-muted: color-mix(in srgb, var(--muted) 65%, var(--bg));
 .gbody { justify-content: center; align-items: center; gap: 40px; }
 .gplot { display: flex; justify-content: center; width: 100%; }
 .chart .gedge { stroke: var(--muted); stroke-width: 2; }
+.chart .glink { font-size: 28px; fill: var(--body); text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 10px; stroke-linejoin: round; }
+.gbody .cap { align-self: flex-start; }
 .gnode rect, .gitem.drafted rect { fill: var(--surface); stroke: var(--muted); stroke-width: 2; }
+.chart .gnode.plain .glabel { fill: var(--ink); }
 .chart .glabel, .chart .gsub { text-anchor: middle; }
 .chart .glabel { font: 30px var(--sans); fill: var(--body); }
 .chart .gsub { font: 28px var(--mono); fill: var(--body); }
@@ -361,3 +364,14 @@ html.theme-dark { --mark-muted: color-mix(in srgb, var(--muted) 65%, var(--bg));
 .chart .gnode.certified.lightup:not(.visible) .glabel, .chart .gnode.certified.lightup:not(.visible) .gsub { fill: var(--body); }
 .glegend { align-self: flex-end; display: flex; gap: 48px; }
 .glegend .gitem { display: flex; align-items: center; gap: 14px; font-size: 30px; line-height: 44px; color: var(--body); }
+
+/* lanes: rows of steps joined by arrows, columns aligned across rows; label above each row */
+.chart .llabel { font: 34px var(--serif); fill: var(--ink); }
+.chart .lchip rect { fill: var(--surface); }
+.chart .lchip text { font-size: 32px; fill: var(--ink); text-anchor: middle; }
+.chart .lchip.muted rect { fill: var(--bg); stroke: var(--muted); stroke-width: 2.5; stroke-dasharray: 10 7; }
+.chart .lchip.accent rect { fill: var(--accent); }
+.chart .lchip.accent text { fill: var(--on-accent); }
+.chart .larrow { fill: none; stroke: var(--muted); stroke-width: 2; }
+.chart .lloop { font-size: 28px; fill: var(--body); text-anchor: middle; }
+.l-lanes .cap { margin-top: 48px; }

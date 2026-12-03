@@ -115,7 +115,10 @@ CHART_TEXT = {
     "bars": lambda s: [b["label"] for b in s["bars"]] + [b.get("text", str(b["value"])) for b in s["bars"]] + [s.get("axis", "")],
     "dots": lambda s: [r["label"] for r in s["rows"]] + [name for name, _ in s["series"]]
     + [t for _, t in s["scale"].get("ticks", [])] + [s.get("target", ""), s.get("axis", "")],
-    "graph": lambda s: [n["label"] for n in s["nodes"]] + [n.get("sub", "") for n in s["nodes"]] + [t for _, t in s.get("legend", [])],
+    "graph": lambda s: [n["label"] for n in s["nodes"]] + [n.get("sub", "") for n in s["nodes"]] + [t for _, t in s.get("legend", [])]
+    + [ed[2] for ed in s.get("edges", []) if len(ed) > 2],
+    "lanes": lambda s: [lane.get("label", "") for lane in s["lanes"]]
+    + [st if isinstance(st, str) else st[0] for lane in s["lanes"] for st in lane["steps"]] + [s.get("loop", {}).get("label", "")],
 }
 
 

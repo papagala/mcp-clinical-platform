@@ -1,4 +1,67 @@
 {
+ "connections": {
+  "key": "e7048b2241e67631",
+  "size": [
+   1162,
+   72
+  ],
+  "nodes": {
+   "patient": {
+    "x": 88.0,
+    "y": 36.0,
+    "w": 176,
+    "h": 72
+   },
+   "admission": {
+    "x": 570.0,
+    "y": 36.0,
+    "w": 348,
+    "h": 72
+   },
+   "icustay": {
+    "x": 1063.0,
+    "y": 36.0,
+    "w": 198,
+    "h": 72
+   }
+  },
+  "edges": [
+   {
+    "a": "patient",
+    "b": "admission",
+    "from": [
+     176.5,
+     36.0
+    ],
+    "to": [
+     395.6,
+     36.0
+    ],
+    "label": "has",
+    "label_at": [
+     286.1,
+     10.0
+    ]
+   },
+   {
+    "a": "admission",
+    "b": "icustay",
+    "from": [
+     744.5,
+     36.0
+    ],
+    "to": [
+     963.7,
+     36.0
+    ],
+    "label": "has",
+    "label_at": [
+     854.1,
+     10.0
+    ]
+   }
+  ]
+ },
  "graph": {
   "key": "31ddd4ccfe4cad7b",
   "size": [

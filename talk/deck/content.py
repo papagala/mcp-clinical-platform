@@ -4,18 +4,23 @@ DECK holds deck-wide settings. Each slide: id, layout (picks the renderer), kick
 (speaker notes, plain paragraphs) and sources (label, target). A target is an https URL or a local path. Slides
 that state a fact set factual=True and carry a source. Wrap code, commands and file names in `backticks`.
 
-Layouts and their fields are in the slide-deck-builder skill's references/layouts.md, plus three added for this
-deck: `bars` (horizontal bar comparison), `dots` (every run as a dot against the agreed answer, with an optional
-per-row "matched" tally and "axis" name) and `graph` (a small node-link diagram). A `table` whose cells are all
-●/○ marks is a hit grid: one mark per run, in run order, filled = matched. `"reveal": True` on bars, dots, graph,
-process and table slides shows the parts one press at a time (reveal.js fragments in HTML; one page per step in
-Google Slides); a table reveals its second column.
+Layouts and their fields are in the slide-deck-builder skill's references/layouts.md, plus four added for this
+deck: `bars` (horizontal bars on one labelled scale), `dots` (every run as a dot against the answer key, with an
+optional per-row "matched" tally and "axis" name), `graph` (a small node-link diagram laid out by Graphviz; nodes may
+carry a reveal "step" so the graph grows) and `lanes` (rows of steps joined by arrows, columns aligned across rows,
+an optional loop arrow). A `table` whose cells are all ●/○ marks is a hit grid: one mark per run, in run order,
+filled = matched. `"reveal": True` on bars, dots, graph, lanes, process and table slides shows the parts one press
+at a time (reveal.js fragments in HTML; one page per step in Google Slides); a table reveals its second column.
 
-v3: bottom line first, then What? (the problem), So what? (the fix and the evidence), Now what? (your turn). The
-main talk ends at `your-turn`; everything after it carries the kicker "Appendix" and is for questions.
+v4, for students new to agents: one worked example (ICU readmissions) from start to finish. Bottom line; what an
+agent is; predict, then see the problem; the ontology built up from a dictionary (meaning, connections, recipes);
+before and after; who writes it; the experiment's method, then its results, failures and trade-offs; human
+judgment; your turn. The main talk ends at `your-turn`; everything after it carries the kicker "Appendix".
 
-Numbers on the eval slides are aggregates from full MIMIC-IV v2.2 (credentialed). Graph nodes and edges are real
-ones from ontology/graph.json; x, y are 0..1 within the body area, laid out by hand.
+Colours mean the same thing on every slide: grey is the agent without the ontology, clay is the ontology (its
+written definitions, its lookups, and runs that used it). Numbers on the eval slides are aggregates from full
+MIMIC-IV v2.2 (credentialed); the ontology itself was built on the open 100-patient demo. Graph nodes and edges are
+real ones from ontology/graph.json.
 """
 
 REPO = "https://github.com/papagala/mcp-clinical-platform/blob/feat/auto-ontology/"
@@ -43,6 +48,7 @@ HACKATHON = [
     "https://www.solo.io/blog/celebrating-the-winners-of-the-2026-hackathon-for-mcp-ai-agents",
 ]
 GRAPH = ["ontology/graph.json", REPO + "ontology/graph.json"]
+MIMIC_CODE = ["github.com/MIT-LCP/mimic-code", "https://github.com/MIT-LCP/mimic-code"]
 ONTOLOGY_HTML = ["ontology.html", REPO + "ontology.html"]
 SEED = ["ontology-seed.py", REPO + "deploy/ontology-seed.py"]
 RUN_EVAL = ["run_eval.py", REPO + "eval/run_eval.py"]
@@ -50,7 +56,7 @@ RUN_EVAL = ["run_eval.py", REPO + "eval/run_eval.py"]
 DECK = {
     "title": "Build Agents You Can Check",  # browser tab title
     "lang": "en-GB",
-    "max_slides": 22,  # check.py fails above this: 11 main + 11 appendix
+    "max_slides": 36,  # check.py fails above this: 26 main + 10 appendix
     "max_words": 45,  # visible words per slide, title excluded; main slides aim for 25 or fewer
 }
 
@@ -72,7 +78,7 @@ OPUS = [
     ([[1.0, 1.0, 1.0], [1.0, 1.0, 1.0]], [3, 3]),
     ([[1.0, 1.0, 0.961], [1.0, 1.0, 1.0]], [2, 3]),
 ]
-READMIT_SCALE = {"max": 25000, "ticks": [[0, "0"], [10000, "10,000"], [20000, "20,000"]]}  # slides 3 and 4 share it
+READMIT_SCALE = {"max": 25000, "ticks": [[0, "0"], [10000, "10,000"], [20000, "20,000"]]}  # both readmission charts
 RATIO_SCALE = {"min": 0.5, "max": 7, "log": True, "ticks": [[0.5, "½× too small"], [1, "1×"], [2, "2×"], [6, "6× too big"]]}
 
 
@@ -88,15 +94,15 @@ SLIDES = [
         "kicker": "Agentic AI · a worked example",
         "title": "Build Agents You Can Check",
         "title_lines": ["Build Agents", "You Can Check"],
-        "subtitle": "An agent is an AI model that uses tools. Here: real hospital records, MIMIC-IV.",
+        "subtitle": "One question, real hospital records, and an experiment you can repeat.",
         "byline": "Oswaldo Gómez · 5 December 2026",
         "notes": [
-            "About 45 seconds. Minute 0.",
+            "About 30 seconds. Minute 0.",
             "I'm Oswaldo, a physicist from UNAM in Mexico City turned lead architect. Physics left me one habit: a "
             "wrong unit bothers me more than a wrong model.",
-            "One word before we start. An agent, for today, is an AI model that can use tools: here, it writes and "
-            "runs its own database queries on real hospital records, from a dataset called MIMIC-IV. So the question "
-            "of the talk is simple: when an agent hands you a number, how do you check it?",
+            "Today is one worked example, start to finish: one question about hospital records, an AI agent that "
+            "answers it, and an experiment that checks the answer. The question of the talk: when an agent hands you "
+            "a number, how do you check it?",
             "- Everything is in one public repo; the link is on the last slide.",
             "- If the hackathon comes up: an earlier version was runner-up in the Building Cool Agents track. Never "
             "'winner'.",
@@ -105,169 +111,329 @@ SLIDES = [
     },
     {
         "id": "bluf",
-        "layout": "bars",
-        "kicker": "Bottom line · Haiku, a small AI model · full MIMIC-IV",
-        "title": "Give an AI agent a dictionary, and vague questions get the agreed answer nearly twice as often",
-        "title_lines": ["Give an AI agent a dictionary,", "and vague questions get the agreed", "answer nearly twice as often"],
-        "bars": [
-            {"label": "Haiku", "value": 6, "text": "6 of 15"},
-            {"label": "Haiku + dictionary", "value": 11, "text": "11 of 15", "accent": True},
+        "layout": "statement",
+        "kicker": "The bottom line",
+        "title": "An agent can run a query perfectly and still answer the wrong question",
+        "title_lines": ["An agent can run a query perfectly", "and still answer the wrong question"],
+        "lead": "Write the meaning down, then test the agent. That's how you build agents you can check.",
+        "notes": [
+            "About 45 seconds.",
+            "The whole talk in one sentence, so you know where we're going. The computer part can be flawless: the "
+            "query runs, no error, a clean number. And the number can still answer a different question from the one "
+            "you meant.",
+            "The fix is two habits: write down what your words mean, somewhere the agent can look them up, and test "
+            "how the agent behaves, not just whether its code runs. The rest of the talk is one example and one "
+            "experiment.",
+            "- Pause.",
         ],
-        "scale": {"max": 15, "ticks": [[0, "0"], [5, "5"], [10, "10"], [15, "15"]]},
-        "axis": "runs, of 15, that matched the answer we wrote down first",
-        "reveal": True,
+        "sources": [],
+    },
+    # ------------------------------------------------------------------------------------------ what is an agent?
+    {
+        "id": "loop",
+        "layout": "lanes",
+        "kicker": "What is an agent?",
+        "title": "An agent is an AI model that uses tools in a loop",
+        "lanes": [{"steps": ["Question", "Choose a tool", "Run it", "Read the result", "Answer"]}],
+        "loop": {"lane": 0, "from": 3, "to": 1, "label": "not enough yet? choose again"},
+        "caption": "Tools plug in through MCP, a standard socket for AI tools.",
         "factual": True,
         "notes": [
-            "About a minute. Bottom line first.",
-            "I gave an AI agent a dictionary: a short list of what our words mean, each with the query that computes "
-            "it. Then I asked it five vague questions, the way a busy clinician actually asks, three times each: 15 "
-            "runs. Before asking, I wrote down the answer each question should get under our definitions. Without "
-            "the dictionary, 6 of the 15 runs matched it; with it, 11.",
-            "The change was the dictionary: its lookup tools, plus a short note in the prompt telling the agent to "
-            "use them. Five questions, three runs each, so a small test, scored against our definition.",
-            "The agent is Claude Haiku 5.5, Anthropic's small, cheap model. The data is MIMIC-IV: real, "
-            "de-identified records from a Boston hospital, about 430,000 admissions, free for research once you're "
-            "credentialed. The rest of the talk is why that matters, how it works, and what it costs.",
-            "- Pause.",
-            "- Say 'agreed', never 'accurate': agreed means the definition we wrote down beforehand, not medical "
-            "truth.",
-            "- If asked where to check the numbers: they're aggregates from eval/results/, which stays on my laptop "
-            "because it's built from credentialed rows. eval/README.md has the method and the commands.",
+            "About a minute.",
+            "A chatbot only writes text. An agent can also act: it has tools, and it decides which one to use. Here's "
+            "the loop. A question comes in. The model chooses a tool, the tool runs, the model reads what came back, "
+            "and then it either answers or goes round again with another tool.",
+            "The tools plug in through MCP, the Model Context Protocol. Think of it as a standard socket: someone "
+            "builds a tool once, and any agent that speaks MCP can use it.",
+            "- If asked: the agents in the experiment are Claude models, from Anthropic, run through Claude Code. The "
+            "loop is the same for any model.",
         ],
-        "sources": [EVAL, MIMIC_FULL, RESULTS],
+        "sources": [ANTHROPIC, MCP],
     },
-    # ------------------------------------------------------------------------------------------ What? the problem
+    {
+        "id": "tools",
+        "layout": "points",
+        "kicker": "Our agent",
+        "title": "Our agent reads real hospital records with two tools",
+        "points": [
+            "The data: MIMIC-IV, de-identified records from a Boston hospital",
+            "Tool 1 looks: which tables and columns exist",
+            "Tool 2 asks: runs SQL and reads the rows back",
+        ],
+        "caption": "SQL is the language for asking a database a question.",
+        "factual": True,
+        "notes": [
+            "About a minute.",
+            "The data is MIMIC-IV: real records of patients at the Beth Israel Deaconess Medical Center in Boston, "
+            "de-identified so nobody can be recognised. Researchers use it to study intensive care. It's free once "
+            "you've done a short ethics course and signed a data use agreement.",
+            "The agent gets two kinds of tools: one to look around, which tables exist and what's in them, and one to "
+            "run SQL, the language for asking a database a question, and read the rows back. The tools come from m3, "
+            "an open-source MCP server by Rafi Al Attrach and colleagues.",
+            "- Don't say 'ontology' yet. It arrives on the dictionary slide.",
+        ],
+        "sources": [MIMIC_FULL, M3, M3_PAPER],
+    },
+    # ------------------------------------------------------------------------------------------ the problem
+    {
+        "id": "predict",
+        "layout": "question",
+        "kicker": "Predict first",
+        "title": "What would you count as an ICU readmission?",
+        "question": "A patient leaves intensive care, the ICU. Later they're back in an ICU. When does that count?",
+        "small": "Pick your answer before the next slide.",
+        "notes": [
+            "About a minute, with hands.",
+            "Before any numbers, your turn. ICU means intensive care unit, the ward for the sickest patients. "
+            "Hospitals track readmissions, patients who leave the ICU and come back, because coming back quickly can "
+            "mean they left too early.",
+            "So what counts? Back within a day? A week? During the same hospital stay? Any time at all? Take ten "
+            "seconds and pick one. Hands up for 'same hospital stay'. Hands up for 'any time later'. Anyone with a "
+            "number of hours?",
+            "- Pause. Count hands roughly; you'll come back to them two slides on.",
+        ],
+        "sources": [],
+    },
     {
         "id": "same-question",
         "layout": "bars",
-        "kicker": "The problem · Opus, a large AI model · full MIMIC-IV",
-        "title": "Ask “How many ICU readmissions?” three times, get two answers",
-        "title_lines": ["Ask “How many ICU readmissions?”", "three times, get two answers"],
+        "kicker": "The problem · Claude Opus, a large AI model · full MIMIC-IV",
+        "title": "Asked three times, the agent gave two different numbers, and no errors",
+        "title_lines": ["Asked three times, the agent gave", "two different numbers, and no errors"],
         "bars": [
             {"label": "Run 1", "value": 6942, "text": "6,942"},
             {"label": "Run 2", "value": 22261, "text": "22,261"},
             {"label": "Run 3", "value": 22261, "text": "22,261"},
         ],
         "scale": READMIT_SCALE,
-        "axis": "ICU readmissions counted · every query ran without an error",
+        "axis": "ICU readmissions counted, without the ontology · every query ran without an error",
         "reveal": True,
         "factual": True,
         "notes": [
             "About a minute.",
-            "Same agent, same question, three runs: how many ICU readmissions are there? ICU is the intensive care "
-            "unit. This one is Opus 5.5, Anthropic's large model, with no dictionary. 6,942 on the first run, 22,261 "
-            "on the next two. Every query ran without an error.",
-            "So which one is right? Hold that thought.",
-            "- One press per bar.",
-            "- The small model, Haiku, said 22,261 all three times: consistent, and six times our number.",
+            "Now the agent. The same question, 'How many ICU readmissions are there?', asked three separate times on "
+            "the full MIMIC-IV database. The model is Claude Opus 5.5, Anthropic's large model, with its data "
+            "tools only: no ontology yet. That comes in a few minutes.",
+            "Run one: 6,942. - Press. Run two: 22,261. - Press. Run three: 22,261. Every query ran. No error, no "
+            "warning. If you'd only seen one run, you'd have no reason to doubt it.",
+            "So which is right? Hold that thought.",
+            "- If asked: the small model, Haiku, said 22,261 all three times. Consistent isn't the same as right.",
         ],
-        "sources": [EVAL, MIMIC_FULL, DEFS, RESULTS],
+        "sources": [EVAL, MIMIC_FULL, RESULTS],
     },
     {
-        "id": "words",
+        "id": "meanings",
         "layout": "bars",
         "kicker": "The problem · full MIMIC-IV",
-        "title": "Each answer was right, for a different meaning of “readmission”",
-        "title_lines": ["Each answer was right, for a different", "meaning of “readmission”"],
+        "title": "Each number fits a different, reasonable meaning of “readmission”",
+        "title_lines": ["Each number fits a different, reasonable", "meaning of “readmission”"],
         "bars": [
             {"label": "Back in ICU, any time later", "note": "runs 2 and 3", "value": 22261, "text": "22,261"},
             {"label": "Back in ICU, same hospital visit", "note": "run 1", "value": 6942, "text": "6,942"},
-            {"label": "Back in ICU within 48 hours", "note": "the meaning we wrote down first", "value": 3633,
+            {"label": "Back in ICU within 48 hours", "note": "the definition we wrote down", "value": 3633,
              "text": "3,633", "accent": True},
         ],
         "scale": READMIT_SCALE,
         "axis": "ICU readmissions counted",
+        "reveal_at": [1, 1, 2],  # both runs' meanings, then the written one
         "reveal": True,
         "factual": True,
         "notes": [
-            "About 90 seconds, with hands.",
-            "None of those queries is wrong. Each one answered a slightly different question. Back in intensive care "
-            "at any point later gives 22,261: that's what runs 2 and 3 counted. Back in the ICU during the same "
-            "hospital visit gives 6,942: run 1.",
-            "Hands up: who'd put 22,261 in a report? 6,942? Which one is right?",
+            "About 90 seconds.",
+            "Here's what the agent actually counted. Runs two and three counted any later ICU stay, at any time: "
+            "22,261. Run one counted only a return during the same hospital visit: 6,942. Both are reasonable "
+            "readings. Remember your hands a minute ago: you didn't agree either.",
             "- Pause. Then press for the last bar.",
-            "Back in an ICU within 48 hours of leaving it gives 3,633. That's our agreed definition: a meaning someone "
-            "chose and wrote down before anyone asked, so everyone who asks counts the same thing. 48 hours is a "
-            "choice; 72 hours or 30 days give different counts. The word hid the choice, and the agent made it for "
-            "us, differently each time.",
-            "- One press per bar. Ask for hands before the last one.",
+            "The clay bar is the definition we wrote down before running anything: back in an ICU within 48 hours of "
+            "leaving it. 3,633. Why 48 hours? It's a choice; 72 hours or 30 days are also used, and give other "
+            "counts. Nobody can compute the right answer until somebody chooses the meaning.",
+            "So the SQL was fine every time. What was missing was the meaning, and the agent filled the gap itself, "
+            "differently each time.",
+            "- One press per bar. From here on, clay always means the written-down meaning.",
         ],
         "sources": [DEFS, EVAL, MIMIC_FULL, RESULTS],
     },
-    # ------------------------------------------------------------------------------------------ So what? the fix
+    # ------------------------------------------------------------------------------------------ the fix, built up
     {
         "id": "dictionary",
         "layout": "process",
-        "kicker": "The fix",
-        "title": "An ontology is a dictionary for your data",
+        "kicker": "The fix, step 1 of 3",
+        "title": "An ontology starts like a dictionary: a word and its written meaning",
+        "title_lines": ["An ontology starts like a dictionary:", "a word and its written meaning"],
         "steps": [
-            ["Word", "“readmission”"],
-            ["Meaning", "back in ICU within\u00a048\u00a0h"],
+            ["Word", "“ICU readmission”"],
+            ["Meaning", "back in an ICU within 48 hours of leaving it"],
+        ],
+        "caption": "A dictionary is where the idea starts, not where it ends.",
+        "factual": True,
+        "notes": [
+            "About 40 seconds.",
+            "Now the word I've been holding back: ontology. It sounds grand, so start with a dictionary: a word and "
+            "one meaning, written down where everyone, people and agents, can look it up.",
+            "But a dictionary is only the starting analogy. An ontology adds two things a dictionary doesn't have, "
+            "and both matter to an agent.",
+        ],
+        "sources": [DEFS],
+    },
+    {
+        "id": "connections",
+        "layout": "graph",
+        "kicker": "The fix, step 2 of 3",
+        "title": "It also records how things connect",
+        # Three real terms and two real links from ontology/graph.json, labelled in plain words. Neutral boxes: the
+        # signed-or-draft distinction comes later, with Auto Ontology.
+        "nodes": [
+            {"id": "patient", "label": "Patient", "kind": "plain"},
+            {"id": "admission", "label": "Hospital Admission", "kind": "plain"},
+            {"id": "icustay", "label": "ICU Stay", "kind": "plain"},
+        ],
+        "edges": [["patient", "admission", "has"], ["admission", "icustay", "has"]],
+        "ranksep": 220,  # px between boxes: three boxes should fill more of the slide
+        "caption": "So “back in ICU” means a later ICU stay of the same patient.",
+        "factual": True,
+        "notes": [
+            "About 45 seconds.",
+            "First addition: connections. A patient can have several hospital admissions; an admission can include "
+            "several ICU stays. Written down like this, it's a map the agent can read.",
+            "The readmission definition needs that map: 'back in an ICU' means a later ICU stay that belongs to the "
+            "same patient. Without the map the agent has to guess how the tables join, and joining on the wrong "
+            "column is a classic way to get a confident wrong number.",
+            "- These three come from our real ontology. We'll see more of it soon.",
+        ],
+        "sources": [GRAPH, DEFS],
+    },
+    {
+        "id": "recipe",
+        "layout": "process",
+        "kicker": "The fix, step 3 of 3",
+        "title": "And each meaning comes with a tested recipe the agent can run",
+        "title_lines": ["And each meaning comes with a tested", "recipe the agent can run"],
+        "steps": [
+            ["Word", "“ICU readmission”"],
+            ["Meaning", "back in ICU within 48 h"],
             ["Recipe (SQL)", "`icu_readmission_48h`"],
             ["Table", "`icu_icustays`"],
         ],
+        "caption": "Meanings, connections and recipes, written down: that's an ontology.",
+        "reveal_at": [1, 1, 2, 2],  # the dictionary part, then what an ontology adds
         "reveal": True,
         "factual": True,
         "notes": [
-            "About 75 seconds.",
-            "Ontology sounds grand. Think of it as a dictionary for your data: the dictionary from the first slide. A "
-            "normal dictionary tells you what a word means. This one also tells you which table to read and the exact "
-            "recipe that computes it.",
-            "So 'readmission' points to one meaning, back in an ICU within 48 hours. That meaning points to one "
-            "recipe, icu_readmission_48h, over one table, icu_icustays. SQL is the language you use to ask a "
-            "database; the recipe is the exact SQL, tested once, reused every time. The agent is told to look the "
-            "word up before it writes anything, instead of guessing.",
-            "- One press per step. From here on I'll use the real word: ontology. Same thing as the dictionary.",
+            "About 50 seconds.",
+            "Second addition: a recipe. The meaning points to one piece of SQL, called icu_readmission_48h, that "
+            "computes it over one table, icu_icustays. Someone wrote it once and tested it; every agent reuses it "
+            "instead of writing its own.",
+            "So the definition for the rest of the talk: an ontology is a written map of what your words mean, how "
+            "things connect, and the tested rules that compute them. The dictionary was just the way in.",
+            "- One press per step.",
         ],
-        "sources": [DEFS, NVIDIA_AO],
+        "sources": [DEFS],
     },
+    {
+        "id": "before-after",
+        "layout": "lanes",
+        "kicker": "Before and after",
+        "title": "With an ontology, the agent looks the word up instead of guessing",
+        "title_lines": ["With an ontology, the agent looks", "the word up instead of guessing"],
+        "lanes": [
+            {"label": "Without the ontology",
+             "steps": ["Question", ["Guess the meaning", "muted"], ["Write new SQL", "muted"], "Run it", "Answer"]},
+            {"label": "With the ontology",
+             "steps": ["Question", ["Look the word up", "accent"], ["Reuse its recipe", "accent"], "Run it", "Answer"]},
+        ],
+        "caption": "The agent is told to look words up first. Told, not forced.",
+        "reveal": True,
+        "factual": True,
+        "notes": [
+            "About a minute.",
+            "The loop from before, both ways. Without an ontology, the agent guesses what the word means, writes new "
+            "SQL from scratch, runs it and answers. That guess is where our runs parted ways.",
+            "- Press.",
+            "With the ontology, two steps change: it looks the word up, gets the written meaning and its recipe, and "
+            "reuses the recipe. In our setup that's seven lookup tools, plus a short note in the agent's instructions "
+            "saying: look words up first.",
+            "Told, not forced: the agent can still skip the lookup. Keep that in mind; it explains a failure later.",
+            "- Dashed grey steps are guesses; clay steps come from the ontology.",
+        ],
+        "sources": [EVAL, RUN_EVAL, NVIDIA_AO],
+    },
+    {
+        "id": "central-result",
+        "layout": "table",
+        "kicker": "Before and after · Claude Opus · full MIMIC-IV · one question",
+        "title": "Same question with the ontology: 3,633 on all three runs",
+        "title_lines": ["Same question with the ontology:", "3,633 on all three runs"],
+        "columns": ["Without the ontology", "With the ontology"],
+        "rows": [
+            ["Run 1", "6,942", "3,633"],
+            ["Run 2", "22,261", "3,633"],
+            ["Run 3", "22,261", "3,633"],
+        ],
+        "accent_last": True,
+        "reveal": True,
+        "factual": True,
+        "notes": [
+            "About 45 seconds.",
+            "Back to our question: same model, same database, three new runs, now with the ontology. - Press. 3,633, "
+            "three times: the written definition, every run.",
+            "But careful. That's one question, one model, three runs: an anecdote, not evidence. To know whether the "
+            "ontology really helps, we need a fair test. That's the second half of the talk.",
+            "- Pause.",
+        ],
+        "sources": [EVAL, MIMIC_FULL, RESULTS],
+    },
+    # ------------------------------------------------------------------------------------------ who writes it?
     {
         "id": "auto-ontology",
         "layout": "process",
-        "kicker": "The fix",
-        "title": "NVIDIA's open-source Auto Ontology drafts the dictionary; a person signs it",
-        "title_lines": ["NVIDIA's open-source Auto Ontology", "drafts the dictionary; a person signs it"],
+        "kicker": "Who writes the ontology?",
+        "title": "NVIDIA Auto Ontology writes the first draft; a person signs what matters",
+        "title_lines": ["NVIDIA Auto Ontology writes the first", "draft; a person signs what matters"],
         "steps": [
-            ["Auto Ontology", "reads every table"],
-            ["Drafts", "one term each"],
-            ["A person", "signs key terms"],
-            ["Agents", "are told to look up first"],
+            ["Reads", "every table: 31"],
+            ["Drafts", "one term per table, in about 45 min"],
+            ["A person", "checks and signs: 5 terms, 8 recipes"],
+            ["Agents", "look the signed terms up"],
         ],
+        "caption": "Built on MIMIC-IV's free 100-patient sample, the demo.",
+        "reveal_at": [1, 1, 2, 2],  # what the machine does, then what the person does
         "reveal": True,
         "factual": True,
         "notes": [
-            "About 75 seconds.",
-            "Writing a dictionary by hand is tedious, so a machine drafts it. NVIDIA Auto Ontology is free and open "
-            "source, Apache-2.0. You point it at a database; it reads every table and drafts a term for each: what "
-            "it means, and which columns and SQL compute it. On the MIMIC-IV demo it read 31 tables and drafted 31 "
-            "terms on its own, in about 45 minutes. In NVIDIA's words: the Auto in the name covers the first draft.",
+            "About a minute.",
+            "Writing all this by hand is slow, so a machine drafts it. NVIDIA Auto Ontology is free and open source. "
+            "Point it at a database: it reads every table and drafts a term for each, with a meaning, its columns and "
+            "SQL. Ours read 31 tables and drafted 31 terms on its own, in about 45 minutes. In NVIDIA's words: the "
+            "Auto in the name covers the first draft.",
             "Then a person does the part a machine shouldn't: decide what the words mean here. So far that person is "
-            "me. I signed five terms with eight SQL definitions, in one YAML file you change by pull request, not in "
-            "a prompt. Auto Ontology calls a signed term 'certified'. I checked them against the MIMIC-IV docs and "
-            "mimic-code, but I'm not a clinician, and no clinician has signed them yet.",
-            "Last step: agents are told to look words up first. Told, not forced; you'll see that matters.",
+            "me. I checked and signed five terms with eight recipes, in one file that changes by pull request, not in "
+            "a prompt. Auto Ontology calls a signed term 'certified'.",
+            "We built it on MIMIC-IV's free demo: 100 patients, open to anyone, so no credentialed record went into "
+            "it. Hold on to that; it matters in a minute.",
             "- One press per step.",
         ],
-        "sources": [NVIDIA_AO, DEFS, SEED],
+        "sources": [NVIDIA_AO, DEFS, SEED, MIMIC],
     },
     {
         "id": "graph",
         "layout": "graph",
-        "kicker": "MIMIC-IV demo, 100 patients",
-        "title": "8 of our 31 terms: 5 signed, 3 drafts",
+        "kicker": "Our ontology · MIMIC-IV demo, 100 patients",
+        "title": "8 of our 31 terms: 5 signed, 3 still drafts",
         # Real terms and real links from ontology/graph.json: the 5 certified terms, 3 drafted neighbours, and the 7
         # links that join them as a tree. Links that only repeat a path (ICU Stay to Patient, already joined through
-        # Hospital Admission) are left out. Graphviz places the boxes (tools/graph_layout.py); the positions live in
-        # deck/graph_layouts.json, so run `make layout` after any change to these nodes or edges.
+        # Hospital Admission) are left out. The graph grows: the three terms the audience already knows, then the
+        # other two signed terms the test asks about, then the drafts. Graphviz places the boxes
+        # (tools/graph_layout.py); the positions live in deck/graph_layouts.json, so run `make layout` after any
+        # change to these nodes or edges.
         "nodes": [
-            {"id": "patient", "label": "Patient", "kind": "certified"},
-            {"id": "admission", "label": "Hospital Admission", "kind": "certified"},
-            {"id": "transfer", "label": "Patient Transfer", "kind": "drafted"},
-            {"id": "icustay", "label": "ICU Stay", "kind": "certified", "sub": "icu_readmission_48h"},
-            {"id": "labevent", "label": "Lab Event", "kind": "certified"},
-            {"id": "chart", "label": "ICU Chartevent", "kind": "drafted"},
-            {"id": "infusion", "label": "ICU Infusion", "kind": "certified"},
-            {"id": "labitem", "label": "Laboratory Test Item", "kind": "drafted"},
+            {"id": "patient", "label": "Patient", "kind": "certified", "step": 1},
+            {"id": "admission", "label": "Hospital Admission", "kind": "certified", "step": 1},
+            {"id": "transfer", "label": "Patient Transfer", "kind": "drafted", "step": 3},
+            {"id": "icustay", "label": "ICU Stay", "kind": "certified", "sub": "icu_readmission_48h", "step": 1},
+            {"id": "labevent", "label": "Lab Event", "kind": "certified", "step": 2},
+            {"id": "chart", "label": "ICU Chartevent", "kind": "drafted", "step": 3},
+            {"id": "infusion", "label": "ICU Infusion", "kind": "certified", "step": 2},
+            {"id": "labitem", "label": "Laboratory Test Item", "kind": "drafted", "step": 3},
         ],
         "edges": [
             ["patient", "admission"],
@@ -279,33 +445,148 @@ SLIDES = [
             ["labevent", "labitem"],
         ],
         "legend": [["certified", "signed by a person"], ["drafted", "machine draft"]],
+        "caption": "No clinician has signed these yet.",
         "reveal": True,
         "factual": True,
         "notes": [
             "About a minute.",
-            "Here's a slice of ours: 8 of the 31 terms. Grey boxes are drafts the machine wrote and nobody has "
-            "checked. Then the clay ones light up: the five I signed. Inside ICU Stay is the recipe from the "
-            "dictionary slide, icu_readmission_48h.",
-            "Read it left to right. A line means the machine found that two tables join: a patient has hospital "
-            "admissions; an admission has ICU stays and lab results; an ICU stay has infusions. Nearly everything in "
-            "a hospital hangs off a patient. Graphviz, a graph layout tool, placed the boxes. This was built on the "
-            "open demo, 100 patients, so no credentialed record ever went into it.",
-            "- Press once: drafts first, then the signed terms.",
+            "Our real ontology, growing. First the three you know: patient, admission and ICU stay, with the "
+            "readmission recipe inside. - Press. Two more signed terms: lab results, where blood lactate lives, and "
+            "ICU infusions, where the blood-pressure drugs are. Our test asks about both. - Press. And the drafts: the "
+            "other 26 terms look like these grey ones, written by the machine and checked by nobody.",
+            "One honest line: I signed these after checking them against MIMIC-IV's documentation and the "
+            "community's shared SQL, but I'm not a clinician, and no clinician has signed them yet. Before anyone uses "
+            "this for real decisions, one should.",
             "- Optional live demo here, about five minutes: switch to Claude Code and run /demo. Watch the agent look "
-            "a word up before it writes SQL, then the human gate. Cluster server only, never m3-full. Back on the "
-            "slides by minute 13.",
+            "a word up before it writes SQL, then the human approval gate. Cluster server only, never m3-full.",
+            "- ontology.html in the repo root draws all 31 terms; it opens as a local file.",
         ],
-        "sources": [GRAPH, NVIDIA_AO, DEFS, MIMIC],
+        "sources": [GRAPH, NVIDIA_AO, DEFS, MIMIC, ONTOLOGY_HTML],
     },
-    # ------------------------------------------------------------------------------------------ So what? the evidence
+    {
+        "id": "validate",
+        "layout": "process",
+        "kicker": "Who writes the ontology? · checking it",
+        "title": "The tool checks the SQL; people check the meaning",
+        # Auto Ontology's "Validate SQL" parses the expression and checks every table and column against the catalog;
+        # "The SQL is never executed" (auto_ontology/server/sql_utils.py, validate_sql). ontology-seed.py calls it on
+        # each definition before marking it certified.
+        "steps": [
+            ["Auto Ontology", "parses the SQL; never runs it"],
+            ["A person", "reviews it in a pull request"],
+            ["An experiment", "tests agents against an answer key"],
+            ["Full data", "reruns it where all the codes live"],
+        ],
+        "reveal_at": [1, 2, 2, 2],  # what the tool checks, then what only people and tests can
+        "reveal": True,
+        "factual": True,
+        "notes": [
+            "About a minute.",
+            "How do you know a definition is any good? Four checks, and only the first is automatic. Auto Ontology "
+            "checks each recipe before it's certified: the SQL parses, and every table and column it names exists. "
+            "It never runs it. So it tells you the recipe is well formed, not that it means the right thing.",
+            "- Press. The rest is people. A person reads the meaning in a pull request: is 'within 48 hours' what we "
+            "mean? I ran every recipe on the demo before committing it. Then an experiment: agents with and without "
+            "the ontology, scored against an answer key written first. NVIDIA's own advice is the same: judge an "
+            "ontology by the lift it gives an agent over the same agent without it.",
+            "Last, run the definitions on the full data, where all the codes live. Hold on to that one; it comes "
+            "back to bite me.",
+            "- If asked: in Auto Ontology each term shows pending, partial or certified; make ontology-seed sets the "
+            "flags from our reviewed file.",
+        ],
+        "sources": [NVIDIA_AO, SEED, DEFS],
+    },
+    # ------------------------------------------------------------------------------------------ the experiment
+    {
+        "id": "data",
+        "layout": "versus",
+        "kicker": "The experiment · the data",
+        "title": "We built the ontology on a small sample and tested on the full records",
+        "title_lines": ["We built the ontology on a small sample", "and tested on the full records"],
+        "left": ["MIMIC-IV demo", ["100 patients", "free and open", "the ontology was built here"]],
+        "right": ["Full MIMIC-IV", ["431,231 hospital admissions", "needs training and a data agreement", "the agent was tested here"]],
+        "link": "same tables",
+        "factual": True,
+        "notes": [
+            "About 45 seconds.",
+            "Two versions of the same database. The demo has 100 patients and is open to anyone: that's where we "
+            "built and signed the ontology. The full database has 431,231 hospital admissions, about 1,500 times the "
+            "demo's 275, and needs a short ethics course and a data use agreement: that's where we tested the agent.",
+            "Why split them? While it drafts, Auto Ontology sends samples of the data to NVIDIA's hosted models, and "
+            "the agreement doesn't allow that for the full records. And testing on far more data is a tougher exam: "
+            "anything the sample lacks shows up. Remember that for my mistake.",
+            "- Every numeric slide says which version its numbers come from.",
+        ],
+        "sources": [MIMIC, MIMIC_FULL, NVIDIA_AO],
+    },
+    {
+        "id": "method",
+        "layout": "process",
+        "kicker": "The experiment · the method",
+        "title": "A fair test: write the answers first, then change one thing",
+        "steps": [
+            ["Answer key", "written first, from our definitions"],
+            ["29 questions", "24 clear, 5 vague"],
+            ["One change", "the ontology tools, plus a note"],
+            ["3 runs each", "Haiku (small) and Opus (large)"],
+        ],
+        "caption": "Scored against our definitions, not medical truth.",
+        "factual": True,
+        "notes": [
+            "About 90 seconds.",
+            "How do you test an agent fairly? Like any experiment. Step one: write the answer key before you run "
+            "anything, here from our written definitions. Otherwise you're tempted to accept whatever comes back.",
+            "Step two: the questions. 24 are clear: they spell the meaning out. 5 are vague, the way a busy clinician "
+            "actually asks, like 'How many ICU readmissions are there?'. The vague ones are where meaning matters.",
+            "Step three: change one thing. Same model, same questions, same instructions, same turn budget; one "
+            "version gets the seven ontology lookup tools. Strictly, two things change: the tools, and a short note "
+            "in the instructions telling the agent to use them. So any improvement belongs to the tools and the note "
+            "together. That's a known weakness of this test, and I'd rather say it than hide it.",
+            "Step four: run every question three times, because agents don't give the same answer every time. And "
+            "test two models: Haiku, Anthropic's small, cheap one, and Opus, the large one.",
+            "- Clear versus vague, a real pair: vague is 'How many ICU readmissions are there?'; clear is 'How many "
+            "ICU stays were followed by another ICU stay of the same patient that began within 48 hours of this "
+            "stay's ICU discharge?'.",
+        ],
+        "sources": [EVAL, QUESTIONS, RUN_EVAL, MIMIC_FULL],
+    },
+    # ------------------------------------------------------------------------------------------ results
+    {
+        "id": "results",
+        "layout": "bars",
+        "kicker": "Results · 5 vague questions × 3 runs · full MIMIC-IV",
+        "title": "With the ontology, both models matched our answer key more often",
+        "title_lines": ["With the ontology, both models matched", "our answer key more often"],
+        "bars": [
+            {"label": "Haiku", "value": 6, "text": "6 of 15"},
+            {"label": "Haiku + ontology", "value": 11, "text": "11 of 15", "accent": True},
+            {"label": "Opus", "value": 8, "text": "8 of 15"},
+            {"label": "Opus + ontology", "value": 15, "text": "15 of 15", "accent": True},
+        ],
+        "scale": {"max": 15, "ticks": [[0, "0"], [5, "5"], [10, "10"], [15, "15"]]},
+        "axis": "runs that matched, of 15: 5 questions, 3 runs each",
+        "reveal": True,
+        "factual": True,
+        "notes": [
+            "About a minute. Predictions first.",
+            "The vague questions. Five questions, three runs each: 15 runs per version. That's 15 tries at five "
+            "questions, not 15 different questions.",
+            "Haiku without the ontology matched our answer key in 6 of the 15 runs. Predict: with it? - Press. 11 of "
+            "15.",
+            "Opus without: 8 of 15. Predict again. - Press. 15 of 15: every run, on these five questions. That's not "
+            "a promise about other questions; it's what happened on these.",
+            "- Say 'matched our answer key', never 'accurate'.",
+        ],
+        "sources": [EVAL, MIMIC_FULL, RESULTS, QUESTIONS],
+    },
     {
         "id": "hits",
         "layout": "table",
-        "kicker": "Evidence · Haiku · full MIMIC-IV",
-        "title": "Vague questions: better on three, same on one, worse on one",
-        "title_lines": ["Vague questions: better on three,", "same on one, worse on one"],
+        "kicker": "Results · Haiku · full MIMIC-IV",
+        "title": "Haiku, question by question: better on three, the same on one, worse on one",
+        "title_lines": ["Haiku, question by question: better on", "three, the same on one, worse on one"],
         "columns": ["Haiku", "Haiku + ontology"],
-        # one mark per run, in run order: ● matched the agreed answer, ○ missed (chart-data.json, *_matched)
+        # one mark per run, in run order: ● matched the answer key, ○ missed (chart-data.json, *_matched)
         "rows": [
             [VAGUE[0], "○○○", "○●●"],
             [VAGUE[1], "●●○", "●●○"],
@@ -318,118 +599,236 @@ SLIDES = [
         "reveal": True,
         "factual": True,
         "notes": [
-            "About two minutes. Minute 13 with the demo, minute 8 without.",
-            "Now the test, and the data changes size. The ontology was built on the open demo, 100 patients; the "
-            "test runs on full MIMIC-IV, about 430,000 admissions, with the same tables. Same model, same questions, "
-            "one change: the ontology. Strictly two changes: the lookup tools, and a short note telling the agent to "
-            "use them.",
-            "Each row is one of the five vague questions; each mark is one run, in order. Filled means it matched the "
-            "answer we wrote down first. Haiku on its own: 6 of 15.",
-            "- Pause. Then press: the ontology version.",
-            "With the ontology: 11 of 15. Better on readmissions, high-lactate deaths and blood-pressure drugs; the "
-            "same on the share of Black patients; worse on average lactate. It still missed 4 of 15: one readmission "
-            "run said 6,942; one high-lactate run said 21.86% against our 20.41%; one average-lactate run kept "
-            "impossible values, 4.78 against 2.26; one share-of-Black run divided by all patients, 7.85%.",
-            "It only helps if the agent opens it: Opus fetched the definition in all 15 runs and matched 15; Haiku "
-            "fetched it in 7, and two of its four misses came when the lookup timed out.",
-            "- One honest wrinkle, if there's time: the small model didn't get steadier. With the ontology, only one "
-            "of the five vague questions gave the same answer on all three runs, against three without. Opus went "
-            "from 26 of 29 consistent to 29 of 29.",
-            "- Fairness, if asked about the pressor misses: the two misses without the ontology used the standard "
-            "five-item list, which was my own first definition until the eval corrected me. Missing our line doesn't "
-            "mean wrong medicine.",
+            "About a minute.",
+            "The small model, one row per vague question, one mark per run, in order. Filled means it matched our "
+            "answer key. Haiku alone: 6 of 15.",
+            "- Press: with the ontology.",
+            "11 of 15. Better on readmissions, high-lactate deaths and blood-pressure drugs; the same on the share of "
+            "Black patients; worse on average lactate. It still missed four: one readmission run said 6,942; one "
+            "high-lactate run said 21.86% against our 20.41%; one share-of-Black run divided by all patients, 7.85%; "
+            "and the lactate run, which is the next slide.",
+            "It only helps if the agent opens it: Opus fetched the definition in all 15 runs; Haiku in 7, and two of "
+            "its four misses came when the lookup timed out.",
             "- Lactate is a blood test that rises when tissues lack oxygen. Blood-pressure drugs are vasopressors, "
             "'pressors' on the ward.",
-            "- Say 'matched our definition', never 'accuracy': the agreed answer is our house choice, not medical "
-            "truth. Small sample too: 15 runs per version. How far off each run was is in the appendix.",
+            "- If asked about steadiness: Haiku didn't get steadier. With the ontology only one of the five vague "
+            "questions gave the same answer on all three runs, against three without. Opus went from 26 of 29 "
+            "questions consistent to 29 of 29.",
         ],
         "sources": [EVAL, MIMIC_FULL, RESULTS, QUESTIONS, RUN_EVAL],
     },
     {
-        "id": "clear",
-        "layout": "bars",
-        "kicker": "Evidence · Haiku · full MIMIC-IV",
-        "title": "Clear questions didn't need the ontology",
-        "bars": [
-            {"label": "Haiku", "value": 71, "text": "71 of 72"},
-            {"label": "Haiku + ontology", "value": 72, "text": "72 of 72", "accent": True},
+        "id": "worse",
+        "layout": "lanes",
+        "kicker": "Results · a failure · Haiku + ontology · average lactate",
+        "title": "It got worse where the agent never opened the definition",
+        "align": False,  # two different stories, not the same steps done two ways
+        "lanes": [
+            {"label": "All three runs",
+             "steps": ["Search “lactate”", ["No term by that name", "muted"], ["Recipe never opened", "muted"]]},
+            {"label": "Run 2 only",
+             "steps": [["Keeps 7 impossible values", "muted"], "Average 4.78, not 2.26"]},
         ],
-        "scale": {"max": 72, "ticks": [[0, "0"], [24, "24"], [48, "48"], [72, "72"]]},
-        "axis": "runs that matched: 24 clear questions, 3 runs each",
+        "caption": "Why only run 2 skipped the clean-up, we don't know.",
+        "reveal": True,
         "factual": True,
         "notes": [
             "About a minute.",
-            "A clear question spells out what it means. The vague one was 'How many ICU readmissions are there?'. The "
-            "clear one reads: 'How many ICU stays were followed by another ICU stay of the same patient that began "
-            "within 48 hours of this stay's ICU discharge?'. Its length is the point.",
-            "On the 24 clear questions, tricky ones included, Haiku was already right 71 times out of 72 without the "
-            "ontology. It missed once, on the MICU count: 15,127 instead of 15,898, after splitting stays by the unit "
-            "they started and ended in. With the ontology: 72 of 72. No real change.",
-            "Even the small model already knows MIMIC: its schema, its docs and mimic-code, the community's shared "
-            "SQL, are all public. I'd have bet on a big lift here, and lost. Measure before you build.",
+            "Why did the ontology make lactate worse? We can see what happened; we can't see why. In all three runs, "
+            "Haiku searched the ontology for 'lactate'. That search matches term names only, and the lactate recipe "
+            "lives inside the term 'Lab Event', so it found nothing, and the agent never opened the recipe. The "
+            "recipe drops impossible values.",
+            "- Press.",
+            "In two of the three runs Haiku dropped the impossible values on its own anyway, as it did in all three "
+            "runs without the ontology. In run 2 it didn't: seven impossible values, data-entry errors, pulled the "
+            "average from 2.26 to 4.78 mmol/L.",
+            "Why that run and not the others? We don't know: same model, same instructions, a different choice. With "
+            "three runs per version, one miss can be chance. What we can fix is the lookup: Auto Ontology has a tool "
+            "that finds recipes by meaning, check_answerable, and this run never called it.",
+            "- Say 'we don't know' out loud. It's the most scientific sentence in the talk.",
+        ],
+        "sources": [EVAL, RESULTS, DEFS, MIMIC_FULL],
+    },
+    {
+        "id": "clear",
+        "layout": "bars",
+        "kicker": "Results · 24 clear questions × 3 runs · full MIMIC-IV",
+        "title": "On clear questions, the ontology changed almost nothing",
+        "bars": [
+            {"label": "Haiku", "value": 71, "text": "71 of 72"},
+            {"label": "Haiku + ontology", "value": 72, "text": "72 of 72", "accent": True},
+            {"label": "Opus", "value": 72, "text": "72 of 72"},
+            {"label": "Opus + ontology", "value": 72, "text": "72 of 72", "accent": True},
+        ],
+        "scale": {"max": 72, "ticks": [[0, "0"], [24, "24"], [48, "48"], [72, "72"]]},
+        "axis": "runs that matched, of 72: 24 questions, 3 runs each",
+        "reveal_at": [1, 2, 1, 2],  # both models without, then both with: predict first
+        "reveal": True,
+        "factual": True,
+        "notes": [
+            "About 45 seconds. Prediction first.",
+            "Predict: on the 24 clear questions, the ones that spell the meaning out, how much will the ontology help?",
+            "- Press through.",
+            "Hardly at all. Haiku was already right 71 times out of 72; its one miss counted one type of ICU after "
+            "splitting stays by the unit they started and ended in. With the ontology, 72. Opus: 72 both ways.",
+            "Why? These models already know MIMIC: its tables, its documentation and the community's shared SQL are "
+            "all public. When the question spells out the meaning, there's nothing left to guess. I'd have bet on a "
+            "big lift here, and lost. Measure before you build.",
         ],
         "sources": [EVAL, QUESTIONS, MIMIC_FULL, RESULTS],
     },
     {
         "id": "cost",
         "layout": "bars",
-        "kicker": "Evidence · Haiku · full MIMIC-IV",
-        "title": "It costs time, not money: each run took about 14 times longer",
-        "title_lines": ["It costs time, not money:", "each run took about 14 times longer"],
+        "kicker": "Results · the trade-off · full MIMIC-IV",
+        "title": "Runs took 11 to 14 times longer; Claude's cost rose at most 6 cents a run",
+        "title_lines": ["Runs took 11 to 14 times longer;", "Claude's cost rose at most 6 cents a run"],
         "bars": [
             {"label": "Haiku", "value": 10.4, "text": "10 s"},
             {"label": "Haiku + ontology", "value": 140.5, "text": "141 s", "accent": True},
+            {"label": "Opus", "value": 17.6, "text": "18 s"},
+            {"label": "Opus + ontology", "value": 196.2, "text": "196 s", "accent": True},
         ],
-        "scale": {"max": 150, "ticks": [[0, "0"], [50, "50 s"], [100, "100 s"], [150, "150 s"]]},
-        "axis": "average seconds per run · Claude cost per run: $0.004 → $0.005",
+        "scale": {"max": 200, "ticks": [[0, "0"], [50, "50 s"], [100, "100 s"], [150, "150 s"], [200, "200 s"]]},
+        "axis": "average seconds per run · cost per run: Haiku $0.004 → $0.005, Opus $0.14 → $0.20",
+        "factual": True,
+        "notes": [
+            "About 50 seconds.",
+            "The price. Each run took 11 to 14 times longer: Haiku from 10 seconds to about two and a third minutes, "
+            "Opus from 18 seconds to over three. Where did it go? Next slide.",
+            "Money moved much less: Haiku from about $0.004 to $0.005 a run, Opus from $0.14 to $0.20. That's "
+            "Claude's bill only; NVIDIA's calls ran on a free key and aren't counted.",
+            "NVIDIA's own test for an ontology is the lift it gives agent answers, with fewer tool calls and tokens. "
+            "The lift held on the vague questions; the 'fewer' part didn't. Report both: that's what makes a result "
+            "believable.",
+        ],
+        "sources": [EVAL, NVIDIA_AO, RESULTS],
+    },
+    {
+        "id": "time",
+        "layout": "bars",
+        "kicker": "Results · where the time went · Opus + ontology · full MIMIC-IV",
+        "title": "The extra time went to one tool: check_answerable",
+        "title_lines": ["The extra time went to one tool:", "check_answerable"],
+        # Wall time of each run split into Claude's own time (the API) and batches of tool calls, each batch charged
+        # to its slowest tool, so the parts add up: `python eval/run_eval.py report`, "Where the time went".
+        "bars": [
+            {"label": "Claude thinking", "value": 14.6, "text": "15 s"},
+            {"label": "check_answerable", "value": 178.9, "text": "179 s", "accent": True},
+            {"label": "Everything else", "value": 2.7, "text": "3 s"},
+        ],
+        "scale": {"max": 200, "ticks": [[0, "0"], [50, "50 s"], [100, "100 s"], [150, "150 s"], [200, "200 s"]]},
+        "axis": "average seconds per run · Haiku + ontology: 9, 129 and 2 s",
+        "factual": True,
+        "notes": [
+            "About 50 seconds.",
+            "Where did the time go? Not into thinking: Claude's own time barely moved, 16 seconds without the "
+            "ontology, 15 with it. Almost all of it was waiting for one of the seven lookup tools, check_answerable, "
+            "about three to four minutes a call. It's the only one that calls NVIDIA's hosted models; the other six "
+            "are plain database reads that answer in under a second.",
+            "Runs that never called it took about 10 seconds, as fast as without the ontology. Did the call buy "
+            "anything? For Haiku on the vague questions: 7 of 10 runs matched when it called it, 4 of 5 when it "
+            "didn't. Far too few runs to say. Opus called it every time, so there we can't tell at all.",
+            "What we haven't measured: how much of those minutes was NVIDIA's models and how much was our one "
+            "backend, with four runs queueing on it. One timed call on an idle cluster would tell us.",
+        ],
+        "sources": [RUN_EVAL, EVAL, NVIDIA_AO, RESULTS],
+    },
+    # ------------------------------------------------------------------------------------------ human judgment
+    {
+        "id": "my-mistake",
+        "layout": "process",
+        "kicker": "Human judgment · full MIMIC-IV",
+        "title": "Testing the agent also caught my mistake",
+        "steps": [
+            ["I signed", "blood-pressure drugs, on 100 patients"],
+            ["The test", "agent without ontology, full data"],
+            ["Surprise", "it found two drug codes I'd missed"],
+            ["The fix", "one SQL line, one commit"],
+        ],
+        "caption": "Sign on a sample; check on the full data.",
+        "reveal_at": [1, 1, 2, 3],  # what I did, the surprise (ask who was wrong), the fix
         "reveal": True,
         "factual": True,
         "notes": [
             "About a minute.",
-            "Ten seconds a run became two and a bit minutes, on average. Why? One of the seven lookup tools, "
-            "check_answerable, asks NVIDIA's hosted models: tens of seconds a call, minutes when calls queue. The "
-            "other six are plain database reads. In dollars it barely moved, from about $0.004 to $0.005 a run. That's "
-            "Claude's bill only; NVIDIA's hosted calls ran on a free key and aren't counted.",
-            "NVIDIA's own test reads: judge an ontology by the lift it gives agent answers over the same agent "
-            "without it, with fewer tool calls and tokens. Here the lift held, on the vague questions. The 'fewer' "
-            "part didn't: more tool calls and much longer runs. Report both; that's what makes a result believable.",
+            "My favourite result isn't about the agent. My signed definition of blood-pressure drugs, the ones that "
+            "push blood pressure up, listed the same five drug codes as the widely copied community list. On the full "
+            "data, the agent without the ontology also counted phenylephrine under two newer codes, 229630 and "
+            "229632.",
+            "- Pause. Ask: who was wrong?",
+            "It was right; I was wrong. I'd checked my definition on the 100-patient demo, where those two codes have "
+            "no rows. The fix was one line of SQL. Evaluating the agent evaluated me too, which is why a person still "
+            "has to read the disagreements, not just the score.",
+            "- Say the two codes aloud. People remember the speaker's own mistake.",
         ],
-        "sources": [EVAL, NVIDIA_AO, RESULTS],
+        "sources": [
+            DEFS,
+            EVAL,
+            ["commit 8b3bce6", "https://github.com/papagala/mcp-clinical-platform/commit/8b3bce6"],
+            MIMIC_CODE,
+        ],
     },
-    # ------------------------------------------------------------------------------------------ Now what?
+    {
+        "id": "limits",
+        "layout": "points",
+        "kicker": "What this shows, and what it doesn't",
+        "title": "A small test, scored against our own definitions",
+        "points": [
+            "Matching our answer key is not medical truth",
+            "5 vague questions, 3 runs each: a small sample",
+            "The ontology version also got a prompt note",
+            "No clinician has signed the definitions yet",
+        ],
+        "factual": True,
+        "notes": [
+            "About 50 seconds.",
+            "Before you quote any of this, four limits. One: we measured agreement with our own written definitions, "
+            "not clinical correctness. Two: five vague questions, three runs each, is small; one run can swing a "
+            "result. Three: the ontology version changed two things, the tools and a note in the prompt, so we can't "
+            "separate them. Four: the definitions were signed by me, not by a clinician.",
+            "None of this makes the result wrong. It makes it a first experiment, which is exactly what you can now "
+            "improve on.",
+        ],
+        "sources": [EVAL, DEFS],
+    },
+    # ------------------------------------------------------------------------------------------ your turn
     {
         "id": "your-turn",
         "layout": "points",
-        "kicker": "Now what?",
-        "title": "Your turn: write the meaning down first, then test it",
+        "kicker": "Your turn",
+        "title": "Your turn: write one meaning down, then test your agent",
         "points": [
             "Clone `github.com/papagala/mcp-clinical-platform`, branch `feat/auto-ontology`",
-            "Write one definition",
-            "Test: five questions, three runs",
+            "Write one definition and its expected answer",
+            "Ask 5 questions, 3 runs each, with and without it",
         ],
         "numbered": True,
+        "caption": "A perfect query can still answer the wrong question.",
         "factual": True,
         # The footer credits the data and the clinical tools behind the talk; NVIDIA is credited on the fix slides.
         "sources_label": "Thanks",
         "sources_on_slide": 2,
         "notes": [
-            "About 90 seconds. Then questions.",
-            "Three things to try this week. One: clone the repo, on the branch feat/auto-ontology; that's where the "
-            "ontology and the eval live. Two: write down what one word means in your data, and change it by pull "
-            "request, not in a prompt. Three: write the agreed answers first, then ask five questions, three runs "
-            "each. Three needs no cluster, so start there on a smaller laptop. You'll learn more from the "
-            "disagreements than from the scores.",
+            "About a minute. Then questions.",
+            "A challenge for this week. One: clone the repo, on the branch feat/auto-ontology; the ontology and the "
+            "eval live there. Two: pick one word in a dataset you care about, and write down what it means and the "
+            "answer you expect, before you ask any agent. Three: ask five questions, three runs each, with and "
+            "without your definition, and read every disagreement. The run without the ontology needs no cluster, "
+            "only the free MIMIC-IV demo, so start there on a small laptop.",
+            "And the sentence to take home: an agent can run a query perfectly and still answer the wrong question. "
+            "Write the meaning down, and test the behaviour.",
             "Thank you to PhysioNet for MIMIC-IV, to Rafi Al Attrach and his co-authors for m3, the tool my agents "
             "query it through, and to NVIDIA for Auto Ontology. The MIMIC-IV demo is open; full MIMIC-IV needs CITI "
             "training and a PhysioNet data use agreement. Either way, it's for learning, never for clinical "
             "decisions. Thank you.",
-            "- If asked what running it takes: branch feat/auto-ontology, then make create, make ports, make "
-            "ontology-seed. About an hour and a half the first time; a 16 GB laptop is the floor; an OpenAI key with "
-            "billing set up, a free NVIDIA key, and an MCP client.",
+            "- If asked what running the platform takes: branch feat/auto-ontology, then make create, make ports, "
+            "make ontology-seed. About an hour and a half the first time; a 16 GB laptop is the floor; an OpenAI key "
+            "with billing set up, a free NVIDIA key, and an MCP client.",
             "- ontology.html in the repo root draws all 31 terms; it opens as a local file.",
             "- Clone command for the chat: git clone -b feat/auto-ontology "
             "https://github.com/papagala/mcp-clinical-platform.git",
-            "- About minute 20. Stop here; the appendix is for questions.",
+            "- About minute 22, or 27 with the demo. Stop here; the appendix is for questions.",
         ],
         "sources": [
             ["MIMIC-IV, PhysioNet", "https://physionet.org/content/mimiciv/2.2/"],
@@ -447,7 +846,7 @@ SLIDES = [
         "layout": "statement",
         "kicker": "Appendix",
         "title": "The details, for questions",
-        "lead": "Wiring · identity · gate · refusal · Opus · how far off · method · data route · my\u00a0mistake",
+        "lead": "Wiring · identity · gate · refusal · Opus in detail · how far off · scoring · data route",
         "notes": [
             "Only if asked. Don't present these in order; jump to the one the question needs.",
         ],
@@ -572,13 +971,13 @@ SLIDES = [
     {
         "id": "a-opus",
         "layout": "table",
-        "kicker": "Appendix · Opus 5.5 · full MIMIC-IV",
-        "title": "The large model matched every time with the ontology",
-        "title_lines": ["The large model matched", "every time with the ontology"],
+        "kicker": "Appendix · Opus · full MIMIC-IV",
+        "title": "Opus in detail, on these 29 questions",
         "columns": ["Opus", "Opus + ontology"],
         "rows": [
             ["Vague questions", "8 of 15", "15 of 15"],
             ["Clear questions", "72 of 72", "72 of 72"],
+            ["Same answer every run", "26 of 29", "29 of 29"],
             ["Seconds per run", "18", "196"],
             ["Cost per run", "$0.14", "$0.20"],
         ],
@@ -600,11 +999,11 @@ SLIDES = [
         "id": "a-how-far",
         "layout": "dots",
         "kicker": "Appendix · Opus · full MIMIC-IV",
-        "title": "Average distance from the agreed answer: 77% without the ontology, 0% with it",
-        "title_lines": ["Average distance from the agreed answer:", "77% without the ontology, 0% with it"],
+        "title": "Average distance from the answer key: 77% without the ontology, 0% with it",
+        "title_lines": ["Average distance from the answer key:", "77% without the ontology, 0% with it"],
         "series": [["Opus run", "muted"], ["Opus + ontology run", "accent"]],
-        "target": "agreed answer",
-        "axis": "answer ÷ agreed answer",
+        "target": "answer key",
+        "axis": "answer ÷ answer key",
         "scale": RATIO_SCALE,
         "rows": dot_rows(OPUS),
         "reveal": True,
@@ -612,7 +1011,7 @@ SLIDES = [
         "notes": [
             "About a minute.",
             "Matching tells you whether an answer agreed. This tells you how far off it was. Each dot is one run, at "
-            "its answer divided by the agreed answer; the numbers on the right are the runs that matched. The title "
+            "its answer divided by the answer key; the numbers on the right are the runs that matched. The title "
             "is the average distance from the agreed number over all 15 runs of the vague five, matches included.",
             "Without the ontology, Opus's readmission answers were up to six times too big, from SQL that ran without "
             "an error; almost all of the 77% is the readmission question. Some misses were small: the high-lactate "
@@ -627,18 +1026,18 @@ SLIDES = [
         "id": "a-haiku-runs",
         "layout": "dots",
         "kicker": "Appendix · Haiku · full MIMIC-IV",
-        "title": "Average distance from the agreed answer: 107% without the ontology, 17% with it",
-        "title_lines": ["Average distance from the agreed answer:", "107% without the ontology, 17% with it"],
+        "title": "Average distance from the answer key: 107% without the ontology, 17% with it",
+        "title_lines": ["Average distance from the answer key:", "107% without the ontology, 17% with it"],
         "series": [["Haiku run", "muted"], ["Haiku + ontology run", "accent"]],
-        "target": "agreed answer",
-        "axis": "answer ÷ agreed answer",
+        "target": "answer key",
+        "axis": "answer ÷ answer key",
         "scale": RATIO_SCALE,
         "rows": dot_rows(HAIKU),
         "reveal": True,
         "factual": True,
         "notes": [
             "About a minute. The same runs as the hit grid, shown as how far off each one was.",
-            "Each dot is one run. Its position is answer divided by agreed answer. Right is too big, left too small; "
+            "Each dot is one run. Its position is answer divided by the answer key. Right is too big, left too small; "
             "half and double are the same distance. Runs that gave the same answer stack on top of each other.",
             "- Pause. Then press: the ontology version.",
             "Without the ontology, all three readmission runs sat at six times our number, and almost all of the "
@@ -651,8 +1050,8 @@ SLIDES = [
     {
         "id": "a-method",
         "layout": "process",
-        "kicker": "Appendix · the method · full MIMIC-IV",
-        "title": "To evaluate an agent, change one thing",
+        "kicker": "Appendix · scoring · full MIMIC-IV",
+        "title": "How each run was scored",
         "steps": [
             ["29 questions", "24 clear, 5 vague; an answer key"],
             ["One change", "with vs without ontology tools"],
@@ -704,35 +1103,5 @@ SLIDES = [
             "check_answerable, and in these runs it never carried a query result. The slides show aggregates only.",
         ],
         "sources": [MIMIC_FULL, EVAL, MIMIC, NVIDIA_AO],
-    },
-    {
-        "id": "a-my-mistake",
-        "layout": "process",
-        "kicker": "Appendix · my mistake · full MIMIC-IV",
-        "title": "The eval tested me too",
-        "steps": [
-            ["Certify", "blood-pressure drugs, on 100 patients"],
-            ["Evaluate", "agent without ontology, full data"],
-            ["Surprise", "agent found two codes I missed"],
-            ["Fix", "one SQL line, one\u00a0commit"],
-        ],
-        "caption": "Certify on a sample. Validate on the full data.",
-        "factual": True,
-        "notes": [
-            "About 50 seconds.",
-            "My certified vasopressor definition, the drugs that push blood pressure up, listed the same five itemids "
-            "as the widely copied mimic-code list. On full MIMIC-IV, the agent without the ontology also counted "
-            "phenylephrine under two newer itemids, 229630 and 229632. It was right; I was wrong.",
-            "I'd certified on the 100-patient demo, where those two have no rows. The fix was one changed line of "
-            "SQL, commit 8b3bce6, and the demo count didn't change. Let the eval argue with you: it's the cheapest "
-            "reviewer you'll ever have.",
-            "- Say the two itemids aloud. People remember the speaker's own mistake.",
-        ],
-        "sources": [
-            DEFS,
-            EVAL,
-            ["commit 8b3bce6", "https://github.com/papagala/mcp-clinical-platform/commit/8b3bce6"],
-            ["github.com/MIT-LCP/mimic-code", "https://github.com/MIT-LCP/mimic-code"],
-        ],
     },
 ]

@@ -29,6 +29,7 @@ GAPS = {"nodesep": 80, "ranksep": 120}  # between boxes in one rank; between ran
 FIT = {"w": 1664, "h": 560}  # the most a graph may take: the content width, and the body under a two-line title
 EM = {"lower": 0.53, "upper": 0.68, "digit": 0.58, "space": 0.28, "other": 0.40}  # sans, as in build_deck.py
 MONO_EM = 0.62
+LINK_SIZE = 28  # line labels, as .glink in theme.css
 
 
 def text_w(text: str, size: float) -> float:
@@ -49,18 +50,24 @@ def key(s: dict) -> str:
     return hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:16]
 
 
+def ranksep(s: dict) -> float:
+    """The gap between ranks: wide enough for the longest line label (drawn above the line's middle)."""
+    labels = [ed[2] for ed in s["edges"] if len(ed) > 2]
+    return max([s.get("ranksep", GAPS["ranksep"])] + [text_w(lab, LINK_SIZE) + 80 for lab in labels])
+
+
 def dot_source(s: dict) -> str:
     # Graphviz sizes are in inches and positions in points (1/72 in): sizes in px / 72 give positions in px.
     inch = lambda px: f"{px / 72:.4f}"  # noqa: E731
     lines = [
         "graph G {",
-        f"  graph [rankdir=LR, splines=line, nodesep={inch(GAPS['nodesep'])}, ranksep={inch(GAPS['ranksep'])}, pad=0];",
+        f"  graph [rankdir=LR, splines=line, nodesep={inch(GAPS['nodesep'])}, ranksep={inch(ranksep(s))}, pad=0];",
         '  node [shape=box, fixedsize=true, label=""];',
     ]
     for nd in s["nodes"]:
         w, h = box_size(nd)
         lines.append(f'  "{nd["id"]}" [width={inch(w)}, height={inch(h)}];')
-    lines += [f'  "{a}" -- "{b}";' for a, b in s["edges"]]
+    lines += [f'  "{ed[0]}" -- "{ed[1]}";' for ed in s["edges"]]
     return "\n".join(lines + ["}"])
 
 
@@ -78,11 +85,16 @@ def layout(s: dict) -> dict:
         x, y = (float(v) for v in o["pos"].split(","))
         nodes[o["name"]] = {"x": flip(x, y)[0], "y": flip(x, y)[1],
                             "w": round(float(o["width"]) * 72), "h": round(float(o["height"]) * 72)}
+    labels = {(ed[0], ed[1]): ed[2] for ed in s["edges"] if len(ed) > 2}
     edges = []
     for e in g.get("edges", []):
         pts = [flip(*(float(v) for v in p.split(","))) for p in e["pos"].split()]
         # splines=line: the first and last points are where the line leaves and meets each box's border
-        edges.append({"a": names[e["tail"]], "b": names[e["head"]], "from": pts[0], "to": pts[-1]})
+        ed = {"a": names[e["tail"]], "b": names[e["head"]], "from": pts[0], "to": pts[-1]}
+        if (ed["a"], ed["b"]) in labels:  # a short label just above the line's middle
+            ed["label"] = labels[(ed["a"], ed["b"])]
+            ed["label_at"] = [round((pts[0][0] + pts[-1][0]) / 2, 1), round((pts[0][1] + pts[-1][1]) / 2 - 26, 1)]
+        edges.append(ed)
     return {"key": key(s), "size": [round(W), round(H)], "nodes": nodes, "edges": edges}
 
 

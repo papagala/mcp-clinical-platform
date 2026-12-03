@@ -303,6 +303,15 @@ def step_attrs(classes: str, step: int, reveal: bool, custom: bool = False) -> s
     return f' class="{classes}{extra}" data-fragment-index="{step - 2}"'
 
 
+def reveal_at(s: dict, key: str) -> list[int]:
+    """The reveal step of each item in s[key] (bars or process steps): s["reveal_at"] groups them, e.g. [1, 1, 2]
+    shows the first two together and the third on the next press; by default each item is its own step."""
+    n = len(s[key])
+    at = s.get("reveal_at") or list(range(1, n + 1))
+    need(len(at) == n and set(at) == set(range(1, max(at) + 1)), s, "reveal_at: one step per item, steps 1..k with no gaps")
+    return at
+
+
 def caption_html(s: dict, attrs: str = ' class="cap"') -> str:
     return f'<p{attrs}>{inline(s["caption"])}</p>' if s.get("caption") else ""
 
@@ -325,16 +334,17 @@ def body_process(s: dict) -> str:
     """
     n, gap, reveal = len(s["steps"]), 72, bool(s.get("reveal"))
     colw = (CONTENT_W - gap * (n - 1)) / n
+    at = reveal_at(s, "steps")
     cells = "".join(
-        f'<div{step_attrs("pstep", i, reveal)}><div class="phead">{e(name)}</div><div class="ptext">{inline(text)}</div></div>'
+        f'<div{step_attrs("pstep", at[i - 1], reveal)}><div class="phead">{e(name)}</div><div class="ptext">{inline(text)}</div></div>'
         for i, (name, text) in enumerate(s["steps"], 1)
     )
-    # Arrows sit in the gaps, outside every column, so no column overflows.
+    # Arrows sit in the gaps, outside every column, so no column overflows; each comes with the step it points to.
     arrows = "".join(
-        f'<span{step_attrs("parrow", i + 2, reveal)} style="left:{(i + 1) * colw + i * gap + 12:.0f}px">{arrow_right(gap - 24)}</span>'
+        f'<span{step_attrs("parrow", at[i + 1], reveal)} style="left:{(i + 1) * colw + i * gap + 12:.0f}px">{arrow_right(gap - 24)}</span>'
         for i in range(n - 1)
     )
-    cap = caption_html(s, step_attrs("cap", n, reveal))
+    cap = caption_html(s, step_attrs("cap", max(at), reveal))
     # .pbody centres the row (and caption) in the space between the title and the source line.
     return f'<div class="pbody"><div class="process" style="grid-template-columns: repeat({n}, 1fr)">{cells}{arrows}</div>{cap}</div>'
 
@@ -467,6 +477,7 @@ def body_bars(s: dict) -> str:
         f'<text class="btick" x="{X(v):.1f}" y="{plot_h + g["tick_gap"]}" data-solid data-owner="axis">{e(t)}</text>'
         for v, t in ticks
     )
+    at = reveal_at(s, "bars")
     rows = []
     for i, b in enumerate(bars):
         cy = i * pitch + pitch / 2
@@ -477,7 +488,7 @@ def body_bars(s: dict) -> str:
         note_svg = (f'<text class="bnote" x="0" y="{cy + 26:.1f}" data-solid data-owner="label{i}">{e(note)}</text>'
                     if note else "")
         rows.append(
-            f'<g{step_attrs("bar accent" if b.get("accent") else "bar", i + 1, reveal)}>'
+            f'<g{step_attrs("bar accent" if b.get("accent") else "bar", at[i], reveal)}>'
             f'<text class="blabel" x="0" y="{label_y:.1f}" data-solid data-owner="label{i}">{e(b["label"])}</text>{note_svg}'
             f'{fill}<text class="bvalue" x="{x0 + w + g["value_gap"]:.1f}" y="{cy:.1f}" data-solid data-owner="bar{i}">'
             f'{e(b.get("text", str(b["value"])))}</text></g>'
@@ -602,8 +613,76 @@ def body_dots(s: dict) -> str:
     return f'<div class="cbody"><div class="dots-box chart-box"><div class="dlegend">{legend}</div>{svg}</div></div>'
 
 
+LANES = {"size": 32, "pad_x": 28, "chip_h": 80, "gap": 72, "label_h": 60, "lane_gap": 56, "loop_drop": 64,
+         "loop_label": 64}  # px; type sizes match theme.css
+CHIP_STYLES = ("plain", "muted", "accent")
+
+
+def lane_steps(lane: dict) -> list[tuple[str, str]]:
+    """A step is "text" (plain) or ["text", "muted" | "accent"]."""
+    return [(st, "plain") if isinstance(st, str) else (st[0], st[1]) for st in lane["steps"]]
+
+
+def body_lanes(s: dict) -> str:
+    """One to three rows of steps (chips joined by arrows), each with an optional label above it. Columns line up
+    across rows (unless "align": False), so two ways of doing the same job can be read step against step. A chip is plain, muted (dashed
+    outline: a guess, a step that goes wrong) or accent (the step the ontology adds). An optional loop draws an
+    arrow from one chip back to an earlier one under its row, with a short label.
+
+    With reveal: True the rows appear one at a time (the first is on screen when the slide opens); the caption
+    comes with the last row.
+    """
+    g, reveal, lanes = LANES, bool(s.get("reveal")), s["lanes"]
+    need(1 <= len(lanes) <= 3, s, f"lanes: {len(lanes)} rows, want 1 to 3")
+    rows = [lane_steps(lane) for lane in lanes]
+    for row in rows:
+        need(2 <= len(row) <= 6 and all(st in CHIP_STYLES for _, st in row), s, "lanes: 2 to 6 steps, styles plain/muted/accent")
+    chip_w = lambda text: text_w(text, g["size"], "sans") + 2 * g["pad_x"]  # noqa: E731
+    if s.get("align", True):  # one column grid for every row, so steps line up across rows
+        ncol = max(len(r) for r in rows)
+        cw = [max(chip_w(r[c][0]) for r in rows if c < len(r)) for c in range(ncol)]
+        widths = [cw[:len(r)] for r in rows]
+    else:  # each row sized to its own steps
+        widths = [[chip_w(text) for text, _ in r] for r in rows]
+    starts = [[sum(w[:c]) + c * g["gap"] for c in range(len(w))] for w in widths]
+    width = max(x[-1] + w[-1] for x, w in zip(starts, widths))
+    need(width <= CONTENT_W, s, f"lanes: the steps need {width:.0f} px, more than {CONTENT_W}; shorten them")
+    loop = s.get("loop")
+    label_h = g["label_h"] if any(lane.get("label") for lane in lanes) else 0
+    parts, y = [], 0
+    for k, (lane, row) in enumerate(zip(lanes, rows)):
+        own = f'data-solid data-owner="lane{k}"'
+        out = []
+        if lane.get("label"):
+            out.append(f'<text class="llabel" x="0" y="{y + 22}" {own}>{e(lane["label"])}</text>')
+        cy = y + label_h + g["chip_h"] / 2
+        xs, colw = starts[k], widths[k]
+        for c, (text, style) in enumerate(row):
+            x, w = xs[c], colw[c]
+            out.append(f'<g class="lchip {style}"><rect x="{x}" y="{cy - g["chip_h"] / 2}" width="{w}" height="{g["chip_h"]}"'
+                       f' rx="16" {own}/><text x="{x + w / 2}" y="{cy}" {own}>{e(text)}</text></g>')
+            if c + 1 < len(row):
+                a, b = x + w + 12, xs[c + 1] - 12
+                out.append(f'<path class="larrow" d="M{a},{cy}H{b}M{b - 12},{cy - 8}L{b},{cy}L{b - 12},{cy + 8}"/>')
+        bottom = y + label_h + g["chip_h"]
+        if loop and loop.get("lane", 0) == k:
+            fx, tx = xs[loop["from"]] + colw[loop["from"]] / 2, xs[loop["to"]] + colw[loop["to"]] / 2
+            ly = bottom + g["loop_drop"]
+            out.append(f'<path class="larrow" d="M{fx},{bottom + 8}V{ly}H{tx}V{bottom + 10}'
+                       f'M{tx - 8},{bottom + 22}L{tx},{bottom + 10}L{tx + 8},{bottom + 22}"/>')
+            if loop.get("label"):
+                out.append(f'<text class="lloop" x="{(fx + tx) / 2}" y="{ly + 34}" {own}>{e(loop["label"])}</text>')
+            bottom = ly + g["loop_label"]
+        parts.append(f'<g{step_attrs("lane", k + 1, reveal)}>{"".join(out)}</g>')
+        y = bottom + g["lane_gap"]
+    height = y - g["lane_gap"]
+    svg = (f'<svg class="chart lanes chart-box" width="{CONTENT_W}" height="{height:.0f}" viewBox="0 0 {CONTENT_W} {height:.0f}"'
+           f' overflow="visible">{"".join(parts)}</svg>')
+    return f'<div class="cbody">{svg}{caption_html(s, step_attrs("cap", len(lanes), reveal))}</div>'
+
+
 GRAPH_LAYOUTS = ROOT / "deck" / "graph_layouts.json"  # written by tools/graph_layout.py (Graphviz)
-NODE_KINDS = ("certified", "drafted")
+NODE_KINDS = ("certified", "drafted", "plain")  # plain: a neutral box, before signed vs draft is introduced
 
 
 def graph_layout(s: dict) -> dict:
@@ -617,28 +696,46 @@ def graph_layout(s: dict) -> dict:
     return lay
 
 
+def graph_steps(s: dict) -> dict:
+    """The reveal step of each node. With per-node "step" values the graph grows (each node appears at its step, each
+    line once both its ends are on screen); without them, everything is on screen and, with reveal, the certified
+    nodes light up on step 2."""
+    if any("step" in nd for nd in s["nodes"]):
+        return {nd["id"]: nd.get("step", 1) for nd in s["nodes"]}
+    return {nd["id"]: 1 for nd in s["nodes"]}
+
+
 def body_graph(s: dict) -> str:
     """A small node-link diagram, laid out by Graphviz (tools/graph_layout.py): a box per term with its label, and a
-    mono sub line (its certified SQL) when it has one, joined by straight lines that run between the boxes' borders.
+    mono sub line (its certified SQL) when it has one, joined by straight lines between the boxes' borders, each
+    with an optional short label. An optional caption sits under the graph.
 
-    With reveal: True every box opens drafted (with all lines); one press lights up the certified ones.
+    With reveal: True, either the graph grows by each node's "step", or (no steps) every box opens drafted and one
+    press lights up the certified ones.
     """
     reveal = bool(s.get("reveal"))
     nodes, edges = s["nodes"], s.get("edges", [])
     ids = [nd["id"] for nd in nodes]
-    need(5 <= len(nodes) <= 12, s, f"graph: {len(nodes)} nodes, want 5 to 12")
+    need(3 <= len(nodes) <= 12, s, f"graph: {len(nodes)} nodes, want 3 to 12")
     need(len(set(ids)) == len(ids), s, "graph: duplicate node id")
     for nd in nodes:
         need(nd.get("kind") in NODE_KINDS, s, f"graph: node {nd['id']!r} kind must be one of {NODE_KINDS}")
-    for a, b in edges:
-        need(a in ids and b in ids, s, f"graph: edge {a!r}-{b!r} names an unknown node")
+    for ed in edges:
+        need(ed[0] in ids and ed[1] in ids, s, f"graph: edge {ed[0]!r}-{ed[1]!r} names an unknown node")
     lay = graph_layout(s)
+    steps = graph_steps(s)
+    grows = reveal and any("step" in nd for nd in nodes)
     W, H = lay["size"]
     pad = 4  # room for the box outline at the edge of the SVG
-    lines = "".join(
-        f'<line class="gedge" x1="{ed["from"][0] + pad}" y1="{ed["from"][1] + pad}" x2="{ed["to"][0] + pad}"'
-        f' y2="{ed["to"][1] + pad}"/>' for ed in lay["edges"]
-    )
+    lines = []
+    for ed in lay["edges"]:
+        k = max(steps[ed["a"]], steps[ed["b"]]) if grows else 1
+        label = ""
+        if ed.get("label"):
+            lx, ly = ed["label_at"]
+            label = f'<text class="glink" x="{lx + pad}" y="{ly + pad}" data-solid data-owner="edge-{e(ed["a"])}">{e(ed["label"])}</text>'
+        lines.append(f'<g{step_attrs("gline", k, reveal)}><line class="gedge" x1="{ed["from"][0] + pad}" y1="{ed["from"][1] + pad}"'
+                     f' x2="{ed["to"][0] + pad}" y2="{ed["to"][1] + pad}"/>{label}</g>')
 
     def node(nd: dict) -> str:
         p = lay["nodes"][nd["id"]]
@@ -647,24 +744,32 @@ def body_graph(s: dict) -> str:
         sub = nd.get("sub")
         label_y = y - 20 if sub else y
         sub_svg = f'<text class="gsub" x="{x}" y="{y + 24}" {own}>{e(sub)}</text>' if sub else ""
-        lit = nd["kind"] == "certified" and reveal
+        if grows:
+            attrs = step_attrs("gnode " + nd["kind"], steps[nd["id"]], reveal)
+        else:
+            lit = nd["kind"] == "certified" and reveal
+            attrs = step_attrs("gnode " + nd["kind"] + (" lightup" if lit else ""), 2 if lit else 1, reveal, custom=True)
         return (
-            f'<g{step_attrs("gnode " + nd["kind"] + (" lightup" if lit else ""), 2 if lit else 1, reveal, custom=True)}>'
-            f'<rect x="{x - w / 2}" y="{y - h / 2}" width="{w}" height="{h}" rx="14" {own}/>'
+            f'<g{attrs}><rect x="{x - w / 2}" y="{y - h / 2}" width="{w}" height="{h}" rx="14" {own}/>'
             f'<text class="glabel" x="{x}" y="{label_y}" {own}>{e(nd["label"])}</text>{sub_svg}</g>'
         )
 
     svg = (f'<svg class="chart graph" width="{W + 2 * pad}" height="{H + 2 * pad}" overflow="visible">'
-           f'{lines}{"".join(node(nd) for nd in nodes)}</svg>')
+           f'{"".join(lines)}{"".join(node(nd) for nd in nodes)}</svg>')
     items = []
     for kind, text in s.get("legend", []):
         need(kind in NODE_KINDS, s, f"graph: legend kind {kind!r} must be one of {NODE_KINDS}")
-        step = 2 if reveal and kind == "certified" else 1
+        if grows:
+            step = min(steps[nd["id"]] for nd in nodes if nd["kind"] == kind)
+        else:
+            step = 2 if reveal and kind == "certified" else 1
         items.append((step, f'<span{step_attrs("gitem " + kind, step, reveal)} data-solid><svg class="swatch" width="44" height="32"'
                             f' aria-hidden="true"><rect x="2" y="2" width="40" height="28" rx="8"/></svg>{e(text)}</span>'))
     # Items that are on screen from the start come first, so a later one never leaves a gap in front of them.
     legend = f'<div class="glegend">{"".join(h for _, h in sorted(items, key=lambda t: t[0]))}</div>' if items else ""
-    return f'<div class="cbody gbody chart-box">{legend}<div class="gplot">{svg}</div></div>'
+    last = max(steps.values()) if grows else (2 if reveal else 1)
+    cap = caption_html(s, step_attrs("cap", last, reveal))
+    return f'<div class="cbody gbody chart-box">{legend}<div class="gplot">{svg}</div>{cap}</div>'
 
 
 LAYOUTS = {
@@ -688,6 +793,7 @@ LAYOUTS = {
     "bars": body_bars,
     "dots": body_dots,
     "graph": body_graph,
+    "lanes": body_lanes,
 }
 
 # ---------------------------------------------------------------------------------------------- slide
