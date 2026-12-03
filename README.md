@@ -428,7 +428,7 @@ How to read it:
 
 - **Well-posed questions:** nothing to add; both arms sit at the ceiling.
 - **Underspecified questions:** the agent looked up the certified definition and used it. "ICU readmissions" went from 0/3 to 3/3 on Opus, answering 3,633 every time. Gold here *is* the house definition, so this measures that agents used the meaning we wrote down, not that the meaning is true.
-- **It costs time:** one of the seven meaning tools, `check_answerable`, calls NVIDIA's hosted models (20–30 s a call on its own, minutes when calls queue under the eval's parallel load); the other six are plain database reads. Runs were about 11× slower on Opus (18 → 196 s) and 14× on Haiku (10 → 141 s), and ~40% more expensive on Opus in Claude tokens. Haiku's consistency did not improve.
+- **It costs time:** one of the seven meaning tools, `check_answerable`, calls NVIDIA's hosted models and runs one call at a time; under the eval's four parallel runs, calls queued for 3 to 4 minutes and many timed out (27 of Haiku's 45, 10 of Opus's 78; see [eval/README.md](eval/README.md#where-the-time-went)); the other six are plain database reads. Runs were about 11× slower on Opus (18 → 196 s) and 14× on Haiku (10 → 141 s), and ~40% more expensive on Opus in Claude tokens. Haiku's consistency did not improve.
 - **Half of NVIDIA's test:** it asks for higher accuracy *with fewer tool calls and tokens*. The accuracy half held, on the underspecified questions. The efficiency half did not: tool calls per run went up (Opus 2.7 → 5.1, Haiku 3.7 → 4.6), and so did input tokens (Opus ~110k → ~165k, Haiku ~112k → ~136k).
 - **Small sample:** 15 runs per cell on the underspecified questions. Treat the direction as the finding, not the decimals.
 

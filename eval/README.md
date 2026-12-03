@@ -77,7 +77,9 @@ Accuracy says whether an answer matched; the report's *How far off* section says
 
 ## Where the time went
 
-The ontology arm runs 11 to 14 times longer. The report's *Where the time went* section splits each run's wall time into Claude's own time (the model API) and the tool calls. One model response can ask for several tools at once, so each batch of calls is charged to its slowest kind of tool, and the parts add up to the wall time. On the runs behind this repo, Claude's own time barely moved (Opus 5.5: 15.5 s → 14.6 s; Haiku 5.5: 8.2 s → 9.3 s). Nearly all the extra went to `check_answerable`, the one ontology tool that calls NVIDIA's hosted models: 178.9 s a run for Opus, 128.8 s for Haiku, about 3 to 4 minutes per call. Runs that never called it took about 10 s. Not measured: how much of a call is NVIDIA's model latency and how much is queueing on the one Auto Ontology backend, which served 4 runs in parallel.
+The ontology arm runs 11 to 14 times longer. The report's *Where the time went* section splits each run's wall time into Claude's own time (the model API) and the tool calls. One model response can ask for several tools at once, so each batch of calls is charged to its slowest kind of tool, and the parts add up to the wall time. On the runs behind this repo, Claude's own time barely moved (Opus 5.5: 15.5 s → 14.6 s; Haiku 5.5: 8.2 s → 9.3 s). Nearly all the extra went to `check_answerable`, the one ontology tool that calls NVIDIA's hosted models: 178.9 s a run for Opus, 128.8 s for Haiku, about 3 to 4 minutes per call. Haiku runs that never called it took 10.4 s, the same as without the ontology (the 9 Opus runs that skipped it were easy control questions, so their 8.8 s says little).
+
+Much of that wait was this harness, not the tool. Auto Ontology runs these checks one at a time (`_run_lock` in `auto_ontology/server/metadata/service.py`: retrieval runs "are not safe to run in parallel"), and the eval ran 4 agents at once, so calls queued. Claude Code cuts off a tool that sends nothing for 300 s, and the backend sometimes answered HTTP 500 instead: **27 of Haiku's 45 calls and 10 of Opus's 78 came back as errors**, most after waiting the full 300 s (the report's *check_answerable calls that failed* row). The fastest call took 37 s. A call on an idle backend has not been timed; round 2 runs one agent at a time and will show it.
 
 ## Round 2 (planned, written before it ran): a small workflow
 
@@ -100,6 +102,10 @@ models, so query results never reach it. Time, cost, tokens and turns are summed
 **Controls, rerun the same day on the same cluster**: Haiku bare and Haiku + ontology. A new cluster re-drafts the
 uncertified terms, so round 1's runs are not a fair control.
 
+**One agent at a time** (`--workers 1`). In round 1, four parallel runs queued on Auto Ontology's one-at-a-time
+lock and most of Haiku's `check_answerable` calls failed (see *Where the time went*). Running one at a time removes
+that artefact from every arm, so round 2's Haiku + ontology is also a cleaner rerun of round 1's.
+
 **Primary outcome**: runs matching the house definition on the 5 vague questions × 3 runs, `workflow` against
 `ontology`. **Secondary**: accuracy on the 24 clear questions (no loss expected), consistency, time and cost per run.
 
@@ -109,7 +115,10 @@ establish. Report it as such.
 
 ```bash
 mkdir -p eval/results/round2 && cp eval/results/gold.json eval/results/round2/
-EVAL_RESULTS=$PWD/eval/results/round2 ev run --reps 3 --model claude-haiku-5-5 --arms bare,ontology,workflow
+EVAL_RESULTS=$PWD/eval/results/round2 ev run --reps 3 --workers 1 --model claude-haiku-5-5 \
+    --arms bare,ontology,workflow --only u01_icu_readmissions,u02_black_share,u03_high_lactate_mortality,u04_average_lactate,u05_pressor_patients
+EVAL_RESULTS=$PWD/eval/results/round2 ev run --reps 3 --workers 1 --model claude-haiku-5-5 \
+    --arms bare,ontology,workflow   # then the other 24; finished runs are skipped
 EVAL_RESULTS=$PWD/eval/results/round2 ev report
 ```
 

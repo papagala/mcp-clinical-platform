@@ -358,6 +358,8 @@ def time_split(path: Path) -> dict[str, float]:
     stamp = lambda ev: datetime.fromisoformat(ev["timestamp"].replace("Z", "+00:00")).timestamp()  # noqa: E731
     batches: dict[str, dict] = {}  # model request -> {start, end, kinds}
     asked: dict[str, str] = {}  # tool_use id -> model request
+    checks: set[str] = set()  # tool_use ids of check_answerable calls
+    calls = failed = 0  # check_answerable calls, and those that came back as an error (a timeout or HTTP 500)
     wall = api = 0.0  # summed over every `claude -p` result in the transcript (a workflow run has three)
     for line in path.read_text().splitlines():
         try:
@@ -370,7 +372,13 @@ def time_split(path: Path) -> dict[str, float]:
             for m in ev["tool_use_meta"]:
                 b["kinds"].add(kind(m["tool_name"]))
                 asked[m["id"]] = ev["request_id"]
+                if kind(m["tool_name"]) == "check_answerable":
+                    checks.add(m["id"])
         elif ev.get("type") == "user" and ev.get("tool_result_meta"):
+            for block in ev.get("message", {}).get("content", []):
+                if isinstance(block, dict) and block.get("tool_use_id") in checks:
+                    calls += 1
+                    failed += bool(block.get("is_error"))
             for m in ev["tool_result_meta"]:
                 if m["id"] in asked:
                     b = batches[asked[m["id"]]]
@@ -385,6 +393,7 @@ def time_split(path: Path) -> dict[str, float]:
     split["claude"] = api
     split["rest"] = max(0.0, wall - sum(split.values()))
     split["calls_check_answerable"] = float(any("check_answerable" in b["kinds"] for b in batches.values()))
+    split["check_answerable_calls"], split["check_answerable_failed"] = float(calls), float(failed)
     return split
 
 
@@ -531,6 +540,9 @@ def report_for(model: str, gold: dict, questions: dict) -> str:
     lines.append("| runs that called check_answerable | " + " | ".join(
         f"{int(sum(r['time']['calls_check_answerable'] for r in rows if r['arm'] == a))}"
         f"/{sum(r['arm'] == a for r in rows)}" for a in arms) + " |")
+    lines.append("| check_answerable calls that failed (timeout or error) | " + " | ".join(
+        f"{int(sum(r['time']['check_answerable_failed'] for r in rows if r['arm'] == a))}"
+        f"/{int(sum(r['time']['check_answerable_calls'] for r in rows if r['arm'] == a))}" for a in arms) + " |")
     lines.append("| seconds / run, runs that never called it | " + " | ".join(
         (lambda v: f"{statistics.mean(v):.1f}" if v else "–")(
             [r["seconds"] for r in rows if r["arm"] == a and not r["time"]["calls_check_answerable"]])
