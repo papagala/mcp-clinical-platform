@@ -16,3 +16,8 @@ variant; press `S` for speaker notes, which carry the sources.
 Rebuilding replaces every slide, so edit `deck/content.py`, not the slides.
 
 The repo root's `slides.html` is a published copy: after `make check`, run `cp build/slides.html ../slides.html`.
+
+The ontology slide is laid out by [Graphviz](https://graphviz.org/), a graph layout tool: it ranks the boxes left
+to right and orders them so no line crosses another. The positions are committed in `deck/graph_layouts.json`, so
+building the deck needs no Graphviz. After changing that slide's nodes or edges, run `make layout` (needs
+`brew install graphviz` or `apt install graphviz`); the build stops and tells you if you forget.

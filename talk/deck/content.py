@@ -72,6 +72,7 @@ OPUS = [
     ([[1.0, 1.0, 1.0], [1.0, 1.0, 1.0]], [3, 3]),
     ([[1.0, 1.0, 0.961], [1.0, 1.0, 1.0]], [2, 3]),
 ]
+READMIT_SCALE = {"max": 25000, "ticks": [[0, "0"], [10000, "10,000"], [20000, "20,000"]]}  # slides 3 and 4 share it
 RATIO_SCALE = {"min": 0.5, "max": 7, "log": True, "ticks": [[0.5, "½× too small"], [1, "1×"], [2, "2×"], [6, "6× too big"]]}
 
 
@@ -109,10 +110,11 @@ SLIDES = [
         "title": "Give an AI agent a dictionary, and vague questions get the agreed answer nearly twice as often",
         "title_lines": ["Give an AI agent a dictionary,", "and vague questions get the agreed", "answer nearly twice as often"],
         "bars": [
-            {"label": "Haiku", "value": 6, "max": 15, "text": "6/15", "accent": False},
-            {"label": "Haiku + dictionary", "value": 11, "max": 15, "text": "11/15", "accent": True},
+            {"label": "Haiku", "value": 6, "text": "6 of 15"},
+            {"label": "Haiku + dictionary", "value": 11, "text": "11 of 15", "accent": True},
         ],
-        "axis": "runs matching the answer we wrote down first",
+        "scale": {"max": 15, "ticks": [[0, "0"], [5, "5"], [10, "10"], [15, "15"]]},
+        "axis": "runs, of 15, that matched the answer we wrote down first",
         "reveal": True,
         "factual": True,
         "notes": [
@@ -138,15 +140,16 @@ SLIDES = [
     {
         "id": "same-question",
         "layout": "bars",
-        "kicker": "The problem · Opus, a large AI model",
+        "kicker": "The problem · Opus, a large AI model · full MIMIC-IV",
         "title": "Ask “How many ICU readmissions?” three times, get two answers",
         "title_lines": ["Ask “How many ICU readmissions?”", "three times, get two answers"],
         "bars": [
-            {"label": "Run 1", "value": 6942, "max": 22261, "text": "6,942", "accent": False},
-            {"label": "Run 2", "value": 22261, "max": 22261, "text": "22,261", "accent": False},
-            {"label": "Run 3", "value": 22261, "max": 22261, "text": "22,261", "accent": False},
+            {"label": "Run 1", "value": 6942, "text": "6,942"},
+            {"label": "Run 2", "value": 22261, "text": "22,261"},
+            {"label": "Run 3", "value": 22261, "text": "22,261"},
         ],
-        "axis": "Full MIMIC-IV · no dictionary · no errors",
+        "scale": READMIT_SCALE,
+        "axis": "ICU readmissions counted · every query ran without an error",
         "reveal": True,
         "factual": True,
         "notes": [
@@ -164,19 +167,23 @@ SLIDES = [
         "id": "words",
         "layout": "bars",
         "kicker": "The problem · full MIMIC-IV",
-        "title": "One word, three meanings, three different counts",
-        "title_lines": ["One word, three meanings,", "three different counts"],
+        "title": "Each answer was right, for a different meaning of “readmission”",
+        "title_lines": ["Each answer was right, for a different", "meaning of “readmission”"],
         "bars": [
-            {"label": "Back in intensive care, ever", "value": 22261, "max": 22261, "text": "22,261", "accent": False},
-            {"label": "Back in ICU, same hospital visit", "value": 6942, "max": 22261, "text": "6,942", "accent": False},
-            {"label": "Agreed: back within 48 hours", "value": 3633, "max": 22261, "text": "3,633", "accent": True},
+            {"label": "Back in ICU, any time later", "note": "runs 2 and 3", "value": 22261, "text": "22,261"},
+            {"label": "Back in ICU, same hospital visit", "note": "run 1", "value": 6942, "text": "6,942"},
+            {"label": "Back in ICU within 48 hours", "note": "the meaning we wrote down first", "value": 3633,
+             "text": "3,633", "accent": True},
         ],
+        "scale": READMIT_SCALE,
+        "axis": "ICU readmissions counted",
         "reveal": True,
         "factual": True,
         "notes": [
             "About 90 seconds, with hands.",
             "None of those queries is wrong. Each one answered a slightly different question. Back in intensive care "
-            "at any point later gives 22,261. Back in the ICU during the same hospital visit gives 6,942.",
+            "at any point later gives 22,261: that's what runs 2 and 3 counted. Back in the ICU during the same "
+            "hospital visit gives 6,942: run 1.",
             "Hands up: who'd put 22,261 in a report? 6,942? Which one is right?",
             "- Pause. Then press for the last bar.",
             "Back in an ICU within 48 hours of leaving it gives 3,633. That's our agreed definition: a meaning someone "
@@ -248,40 +255,41 @@ SLIDES = [
         "layout": "graph",
         "kicker": "MIMIC-IV demo, 100 patients",
         "title": "8 of our 31 terms: 5 signed, 3 drafts",
-        # Real terms and real links from ontology/graph.json: the 5 certified terms and 3 drafted neighbours. ICU Stay
-        # shows its certified SQL definition as `sub`, the one from the dictionary slide. A 3 x 3 grid (top-left
-        # empty), with 8 of the 16 real links among these terms, chosen so that no line passes behind a label.
+        # Real terms and real links from ontology/graph.json: the 5 certified terms, 3 drafted neighbours, and the 7
+        # links that join them as a tree. Links that only repeat a path (ICU Stay to Patient, already joined through
+        # Hospital Admission) are left out. Graphviz places the boxes (tools/graph_layout.py); the positions live in
+        # deck/graph_layouts.json, so run `make layout` after any change to these nodes or edges.
         "nodes": [
-            {"id": "icustay", "label": "ICU Stay", "x": 0.50, "y": 0.00, "kind": "certified", "sub": "icu_readmission_48h"},
-            {"id": "chart", "label": "ICU Chartevent", "x": 1.00, "y": 0.00, "kind": "drafted"},
-            {"id": "patient", "label": "Patient", "x": 0.00, "y": 0.50, "kind": "certified"},
-            {"id": "transfer", "label": "Patient Transfer", "x": 0.50, "y": 0.50, "kind": "drafted"},
-            {"id": "infusion", "label": "ICU Infusion", "x": 1.00, "y": 0.50, "kind": "certified"},
-            {"id": "labitem", "label": "Laboratory Test Item", "x": 0.00, "y": 1.00, "kind": "drafted"},
-            {"id": "labevent", "label": "Lab Event", "x": 0.50, "y": 1.00, "kind": "certified"},
-            {"id": "admission", "label": "Hospital Admission", "x": 1.00, "y": 1.00, "kind": "certified"},
+            {"id": "patient", "label": "Patient", "kind": "certified"},
+            {"id": "admission", "label": "Hospital Admission", "kind": "certified"},
+            {"id": "transfer", "label": "Patient Transfer", "kind": "drafted"},
+            {"id": "icustay", "label": "ICU Stay", "kind": "certified", "sub": "icu_readmission_48h"},
+            {"id": "labevent", "label": "Lab Event", "kind": "certified"},
+            {"id": "chart", "label": "ICU Chartevent", "kind": "drafted"},
+            {"id": "infusion", "label": "ICU Infusion", "kind": "certified"},
+            {"id": "labitem", "label": "Laboratory Test Item", "kind": "drafted"},
         ],
         "edges": [
-            ["icustay", "patient"],
-            ["transfer", "patient"],
-            ["labevent", "patient"],
-            ["admission", "patient"],
+            ["patient", "admission"],
+            ["admission", "transfer"],
+            ["admission", "icustay"],
+            ["admission", "labevent"],
             ["icustay", "chart"],
-            ["infusion", "icustay"],
-            ["labitem", "labevent"],
-            ["labevent", "admission"],
+            ["icustay", "infusion"],
+            ["labevent", "labitem"],
         ],
-        "legend": [["certified", "signed"], ["drafted", "draft"]],
+        "legend": [["certified", "signed by a person"], ["drafted", "machine draft"]],
         "reveal": True,
         "factual": True,
         "notes": [
             "About a minute.",
-            "Here's a slice of ours: 8 of the 31 terms, and half the links between them, chosen so no line crosses a "
-            "label. Grey circles are drafts the machine wrote and nobody has checked. Then the clay ones light up: the "
-            "five I signed. Under ICU Stay is the recipe from the dictionary slide, icu_readmission_48h.",
-            "A line means the machine found that two tables are linked, for example that a lab result belongs to a "
-            "patient. Patient has the most links because nearly everything in a hospital hangs off a patient. This "
-            "was built on the open demo, 100 patients, so no credentialed record ever went into it.",
+            "Here's a slice of ours: 8 of the 31 terms. Grey boxes are drafts the machine wrote and nobody has "
+            "checked. Then the clay ones light up: the five I signed. Inside ICU Stay is the recipe from the "
+            "dictionary slide, icu_readmission_48h.",
+            "Read it left to right. A line means the machine found that two tables join: a patient has hospital "
+            "admissions; an admission has ICU stays and lab results; an ICU stay has infusions. Nearly everything in "
+            "a hospital hangs off a patient. Graphviz, a graph layout tool, placed the boxes. This was built on the "
+            "open demo, 100 patients, so no credentialed record ever went into it.",
             "- Press once: drafts first, then the signed terms.",
             "- Optional live demo here, about five minutes: switch to Claude Code and run /demo. Watch the agent look "
             "a word up before it writes SQL, then the human gate. Cluster server only, never m3-full. Back on the "
@@ -343,10 +351,11 @@ SLIDES = [
         "kicker": "Evidence · Haiku · full MIMIC-IV",
         "title": "Clear questions didn't need the ontology",
         "bars": [
-            {"label": "Haiku", "value": 71, "max": 72, "text": "71/72", "accent": False},
-            {"label": "Haiku + ontology", "value": 72, "max": 72, "text": "72/72", "accent": True},
+            {"label": "Haiku", "value": 71, "text": "71 of 72"},
+            {"label": "Haiku + ontology", "value": 72, "text": "72 of 72", "accent": True},
         ],
-        "axis": "24 clear questions (meaning spelled out), 3 runs each",
+        "scale": {"max": 72, "ticks": [[0, "0"], [24, "24"], [48, "48"], [72, "72"]]},
+        "axis": "runs that matched: 24 clear questions, 3 runs each",
         "factual": True,
         "notes": [
             "About a minute.",
@@ -368,9 +377,10 @@ SLIDES = [
         "title": "It costs time, not money: each run took about 14 times longer",
         "title_lines": ["It costs time, not money:", "each run took about 14 times longer"],
         "bars": [
-            {"label": "Haiku", "value": 10.4, "max": 140.5, "text": "10 s", "accent": False},
-            {"label": "Haiku + ontology", "value": 140.5, "max": 140.5, "text": "141 s", "accent": True},
+            {"label": "Haiku", "value": 10.4, "text": "10 s"},
+            {"label": "Haiku + ontology", "value": 140.5, "text": "141 s", "accent": True},
         ],
+        "scale": {"max": 150, "ticks": [[0, "0"], [50, "50 s"], [100, "100 s"], [150, "150 s"]]},
         "axis": "average seconds per run · Claude cost per run: $0.004 → $0.005",
         "reveal": True,
         "factual": True,

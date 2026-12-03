@@ -3,6 +3,7 @@
 build_deck.py turns THEMES into CSS variables; check.py tests their contrast. Light is the default; dark is
 selected with ?theme=dark on the URL. accent is for fills and rules (progress bar, markers). accent_text is the
 same clay hue, darkened in light mode only, because #D97757 on ivory is about 3:1 and too faint for small text.
+on_accent is text set inside an accent fill: near-black in both themes, since white on #D97757 is only about 3:1.
 """
 
 THEMES = {
@@ -15,6 +16,7 @@ THEMES = {
         "hairline": "#E8E6DC",
         "accent": "#D97757",
         "accent_text": "#B5532F",
+        "on_accent": "#141413",
     },
     "dark": {
         "bg": "#141413",
@@ -25,6 +27,7 @@ THEMES = {
         "hairline": "#33322E",
         "accent": "#D97757",
         "accent_text": "#D97757",
+        "on_accent": "#141413",
     },
 }
 
@@ -39,5 +42,6 @@ CONTRAST_RULES = [
     ("accent_text", "surface", 3.0, "large accent text in cards"),
     ("muted", "bg", 3.0, "large secondary text, slide number (24 px+)"),
     ("muted", "surface", 3.0, "large secondary text in cards"),
+    ("on_accent", "accent", 4.5, "text on accent fills (certified graph boxes), near-black in both themes"),
     ("accent", "bg", 2.9, "progress bar and decorative rules only (non-essential marks)"),
 ]

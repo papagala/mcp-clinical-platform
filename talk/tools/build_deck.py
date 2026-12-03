@@ -6,6 +6,7 @@ Usage: uv run --no-project --python 3.12 tools/build_deck.py
 
 from __future__ import annotations
 
+import json
 import math
 import re
 import sys
@@ -439,38 +440,53 @@ def bar_path(x: float, y: float, w: float, h: float, r: float = 6) -> str:
     )
 
 
-BARS = {"label_size": 40, "value_gap": 22, "value_room": 250, "label_gap": 48}  # px; type sizes match theme.css
+BARS = {"label_size": 40, "note_size": 28, "value_gap": 20, "value_room": 230, "label_gap": 56, "thick": 48,
+        "tick_gap": 34, "tick_room": 60}  # px; type sizes match theme.css
 
 
 def body_bars(s: dict) -> str:
-    """Two to four horizontal bars on faint full-length tracks: label left, value text at the bar's end.
+    """Two to four horizontal bars on one labelled scale: label (and an optional note under it) on the left, the bar
+    from a zero baseline, its value at the end, hairline gridlines at the ticks and their labels under the bars, and
+    the axis title (what is counted) under those. No track behind a bar: a track reads as "out of" a maximum.
 
     With reveal: True the bars appear one at a time, top to bottom (the first is on screen when the slide opens).
     """
-    bars, g, reveal = s["bars"], BARS, bool(s.get("reveal"))
-    n = len(bars)
+    bars, sc, g, reveal = s["bars"], s["scale"], BARS, bool(s.get("reveal"))
+    n, hi, ticks = len(bars), s["scale"]["max"], s["scale"].get("ticks", [])
     need(2 <= n <= 4, s, f"bars: {n} bars, want 2 to 4")
-    for b in bars:
-        need(b["max"] > 0 and 0 <= b["value"] <= b["max"], s, f"bars: {b['label']!r} value {b['value']} outside 0..{b['max']}")
-    thick, gap = (90, 72) if n == 2 else (90, 52) if n == 3 else (80, 40)
-    x0 = round(min(max(max(text_w(b["label"], g["label_size"]) for b in bars) + g["label_gap"], 240), 760))
+    need(hi > 0 and all(0 <= b["value"] <= hi for b in bars), s, f"bars: every value must lie in 0..{hi}")
+    need(all(0 <= v <= hi for v, _ in ticks), s, "bars: a tick lies outside the scale")
+    pitch = 150 if n == 2 else 128 if n == 3 else 108
+    widths = [max(text_w(b["label"], g["label_size"]), text_w(b.get("note", ""), g["note_size"], "sans")) for b in bars]
+    x0 = round(min(max(max(widths) + g["label_gap"], 200), 800))
     plot = CONTENT_W - x0 - g["value_room"]
-    height = n * thick + (n - 1) * gap
+    X = lambda v: x0 + plot * v / hi  # noqa: E731
+    plot_h = n * pitch
+    grid = "".join(f'<line class="bgrid" x1="{X(v):.1f}" y1="0" x2="{X(v):.1f}" y2="{plot_h}"/>' for v, _ in ticks if v)
+    labels = "".join(
+        f'<text class="btick" x="{X(v):.1f}" y="{plot_h + g["tick_gap"]}" data-solid data-owner="axis">{e(t)}</text>'
+        for v, t in ticks
+    )
     rows = []
     for i, b in enumerate(bars):
-        y, cy = i * (thick + gap), i * (thick + gap) + thick / 2
-        w = plot * b["value"] / b["max"]
-        fill = f'<path class="bfill" d="{bar_path(x0, y, w, thick)}"/>' if w > 0 else ""
+        cy = i * pitch + pitch / 2
+        w = plot * b["value"] / hi
+        fill = f'<path class="bfill" d="{bar_path(x0, cy - g["thick"] / 2, w, g["thick"], 4)}"/>' if w > 0 else ""
+        note = b.get("note")
+        label_y = cy - 20 if note else cy
+        note_svg = (f'<text class="bnote" x="0" y="{cy + 26:.1f}" data-solid data-owner="label{i}">{e(note)}</text>'
+                    if note else "")
         rows.append(
             f'<g{step_attrs("bar accent" if b.get("accent") else "bar", i + 1, reveal)}>'
-            f'<text class="blabel" x="0" y="{cy:.1f}" data-solid data-owner="label{i}">{e(b["label"])}</text>'
-            f'<path class="btrack" d="{bar_path(x0, y, plot, thick)}" data-solid data-owner="bar{i}"/>{fill}'
-            f'<text class="bvalue" x="{x0 + w + g["value_gap"]:.1f}" y="{cy:.1f}" data-solid data-owner="bar{i}">'
+            f'<text class="blabel" x="0" y="{label_y:.1f}" data-solid data-owner="label{i}">{e(b["label"])}</text>{note_svg}'
+            f'{fill}<text class="bvalue" x="{x0 + w + g["value_gap"]:.1f}" y="{cy:.1f}" data-solid data-owner="bar{i}">'
             f'{e(b.get("text", str(b["value"])))}</text></g>'
         )
+    height = plot_h + g["tick_room"]
+    base = f'<line class="bbase" x1="{x0}" y1="0" x2="{x0}" y2="{plot_h}"/>'
     svg = (
         f'<svg class="chart bars chart-box" width="{CONTENT_W}" height="{height}" viewBox="0 0 {CONTENT_W} {height}"'
-        f' overflow="visible">{"".join(rows)}</svg>'
+        f' overflow="visible">{grid}{base}{labels}{"".join(rows)}</svg>'
     )
     axis = f'<p class="bars-axis" style="margin-left:{x0}px">{inline(s["axis"])}</p>' if s.get("axis") else ""
     return f'<div class="cbody">{svg}{axis}</div>'
@@ -586,62 +602,69 @@ def body_dots(s: dict) -> str:
     return f'<div class="cbody"><div class="dots-box chart-box"><div class="dlegend">{legend}</div>{svg}</div></div>'
 
 
-GRAPH = {"r": 32, "inset_x": 180, "label_dy": 74, "sub_dy": 38, "legend_h": 56}
+GRAPH_LAYOUTS = ROOT / "deck" / "graph_layouts.json"  # written by tools/graph_layout.py (Graphviz)
 NODE_KINDS = ("certified", "drafted")
 
 
-def body_graph(s: dict) -> str:
-    """A small node-link diagram. x, y (0..1) place each circle's centre inside the body, inset so that a node at
-    0 or 1 keeps its circle and label on the slide. Edges join circle centres and are drawn under the nodes.
+def graph_layout(s: dict) -> dict:
+    """The Graphviz layout for this graph slide, checked against the slide's current nodes and edges."""
+    sys.path.insert(0, str(ROOT / "tools"))
+    from graph_layout import key  # noqa: PLC0415  the same key the layout was written with
 
-    With reveal: True every node opens drafted (with all edges); one press lights up the certified ones.
+    layouts = json.loads(GRAPH_LAYOUTS.read_text()) if GRAPH_LAYOUTS.exists() else {}
+    lay = layouts.get(s["id"])
+    need(bool(lay) and lay["key"] == key(s), s, "graph: nodes or edges changed since the last layout; run make layout")
+    return lay
+
+
+def body_graph(s: dict) -> str:
+    """A small node-link diagram, laid out by Graphviz (tools/graph_layout.py): a box per term with its label, and a
+    mono sub line (its certified SQL) when it has one, joined by straight lines that run between the boxes' borders.
+
+    With reveal: True every box opens drafted (with all lines); one press lights up the certified ones.
     """
-    g, reveal = GRAPH, bool(s.get("reveal"))
+    reveal = bool(s.get("reveal"))
     nodes, edges = s["nodes"], s.get("edges", [])
     ids = [nd["id"] for nd in nodes]
     need(5 <= len(nodes) <= 12, s, f"graph: {len(nodes)} nodes, want 5 to 12")
     need(len(set(ids)) == len(ids), s, "graph: duplicate node id")
     for nd in nodes:
         need(nd.get("kind") in NODE_KINDS, s, f"graph: node {nd['id']!r} kind must be one of {NODE_KINDS}")
-        need(0 <= nd["x"] <= 1 and 0 <= nd["y"] <= 1, s, f"graph: node {nd['id']!r} x, y must be in 0..1")
     for a, b in edges:
         need(a in ids and b in ids, s, f"graph: edge {a!r}-{b!r} names an unknown node")
-
-    pos = {nd["id"]: (nd["x"] * 100, nd["y"] * 100) for nd in nodes}
+    lay = graph_layout(s)
+    W, H = lay["size"]
+    pad = 4  # room for the box outline at the edge of the SVG
     lines = "".join(
-        f'<line class="gedge" x1="{pos[a][0]:.2f}%" y1="{pos[a][1]:.2f}%" x2="{pos[b][0]:.2f}%" y2="{pos[b][1]:.2f}%"/>'
-        for a, b in edges
+        f'<line class="gedge" x1="{ed["from"][0] + pad}" y1="{ed["from"][1] + pad}" x2="{ed["to"][0] + pad}"'
+        f' y2="{ed["to"][1] + pad}"/>' for ed in lay["edges"]
     )
 
     def node(nd: dict) -> str:
-        x, y = pos[nd["id"]]
+        p = lay["nodes"][nd["id"]]
+        x, y, w, h = p["x"] + pad, p["y"] + pad, p["w"], p["h"]
         own = f'data-solid data-owner="{e(nd["id"])}"'
-        sub = (
-            f'<text class="gsub" x="{x:.2f}%" y="{y:.2f}%" dy="{g["label_dy"] + g["sub_dy"]}" {own}>{e(nd["sub"])}</text>'
-            if nd.get("sub") else ""
-        )
+        sub = nd.get("sub")
+        label_y = y - 20 if sub else y
+        sub_svg = f'<text class="gsub" x="{x}" y="{y + 24}" {own}>{e(sub)}</text>' if sub else ""
         lit = nd["kind"] == "certified" and reveal
         return (
             f'<g{step_attrs("gnode " + nd["kind"] + (" lightup" if lit else ""), 2 if lit else 1, reveal, custom=True)}>'
-            f'<circle cx="{x:.2f}%" cy="{y:.2f}%" r="{g["r"]}" {own}/>'
-            f'<text class="glabel" x="{x:.2f}%" y="{y:.2f}%" dy="{g["label_dy"]}" {own}>{e(nd["label"])}</text>{sub}</g>'
+            f'<rect x="{x - w / 2}" y="{y - h / 2}" width="{w}" height="{h}" rx="14" {own}/>'
+            f'<text class="glabel" x="{x}" y="{label_y}" {own}>{e(nd["label"])}</text>{sub_svg}</g>'
         )
 
-    # Drafted first, so certified nodes and their labels sit on top.
-    drawn = "".join(node(nd) for nd in sorted(nodes, key=lambda nd: nd["kind"] == "certified"))
-    svg = f'<svg class="chart graph" width="100%" height="100%" overflow="visible">{lines}{drawn}</svg>'
+    svg = (f'<svg class="chart graph" width="{W + 2 * pad}" height="{H + 2 * pad}" overflow="visible">'
+           f'{lines}{"".join(node(nd) for nd in nodes)}</svg>')
     items = []
     for kind, text in s.get("legend", []):
         need(kind in NODE_KINDS, s, f"graph: legend kind {kind!r} must be one of {NODE_KINDS}")
         step = 2 if reveal and kind == "certified" else 1
-        items.append((step, f'<span{step_attrs("gitem " + kind, step, reveal)} data-solid><svg class="swatch" width="40" height="40"'
-                            f' aria-hidden="true"><circle cx="20" cy="20" r="16"/></svg>{e(text)}</span>'))
+        items.append((step, f'<span{step_attrs("gitem " + kind, step, reveal)} data-solid><svg class="swatch" width="44" height="32"'
+                            f' aria-hidden="true"><rect x="2" y="2" width="40" height="28" rx="8"/></svg>{e(text)}</span>'))
     # Items that are on screen from the start come first, so a later one never leaves a gap in front of them.
     legend = f'<div class="glegend">{"".join(h for _, h in sorted(items, key=lambda t: t[0]))}</div>' if items else ""
-    # The inset keeps room under the lowest circles for their label (and sub line), then for the legend row.
-    bottom = g["label_dy"] + (g["sub_dy"] if any(nd.get("sub") for nd in nodes) else 0) + 14 + (g["legend_h"] if items else 0)
-    inset = f'left:{g["inset_x"]}px;right:{g["inset_x"]}px;top:{g["r"] + 6}px;bottom:{bottom}px'
-    return f'<div class="cbody gbody chart-box"><div class="gplot" style="{inset}">{svg}</div>{legend}</div>'
+    return f'<div class="cbody gbody chart-box">{legend}<div class="gplot">{svg}</div></div>'
 
 
 LAYOUTS = {

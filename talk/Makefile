@@ -3,7 +3,7 @@ export UV_NATIVE_TLS := 1
 PY := uv run --no-project --python 3.12
 PORT := 8765
 
-.PHONY: run deck check shots
+.PHONY: run deck check shots layout
 
 deck: ## Render build/slides.html from deck/content.py
 	$(PY) tools/build_deck.py
@@ -19,3 +19,6 @@ check: deck ## Static checks, then screenshots and overflow measurement
 
 shots: deck ## Screenshots and overflow measurement only
 	$(PY) --with websocket-client tools/shoot.py
+
+layout: ## Lay out graph slides with Graphviz into deck/graph_layouts.json (commit the result)
+	$(PY) tools/graph_layout.py

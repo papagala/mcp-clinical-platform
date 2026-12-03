@@ -313,13 +313,18 @@ svg.hits .miss { fill: none; stroke: var(--muted); stroke-width: 4; }
 :root { --mark-muted: color-mix(in srgb, var(--muted) 80%, var(--bg)); }
 html.theme-dark { --mark-muted: color-mix(in srgb, var(--muted) 65%, var(--bg)); }
 
-/* bars: label left, a faint track to max, the bar, its value at the end */
+/* bars: label (and note) left, bars from a zero baseline on one scale, value at the end, hairline gridlines at the
+   ticks with their labels under the bars, then the axis title. Values sit on a background halo where a gridline
+   passes behind them. */
 .chart .blabel { font: 40px var(--serif); fill: var(--ink); }
-.chart .btrack { fill: var(--hairline); }
+.chart .bnote { font-size: 28px; fill: var(--body); }
 .chart .bfill { fill: var(--mark-muted); }
 .chart .bar.accent .bfill { fill: var(--accent); }
-.chart .bvalue { font: 700 48px var(--sans); fill: var(--ink); }
-.bars-axis { margin: 36px 0 0; font-size: 30px; color: var(--body); }
+.chart .bvalue { font: 700 44px var(--sans); fill: var(--ink); paint-order: stroke; stroke: var(--bg); stroke-width: 12px; stroke-linejoin: round; }
+.chart .bgrid { stroke: var(--hairline); stroke-width: 2; }
+.chart .bbase { stroke: var(--muted); stroke-width: 2; }
+.chart .btick { font-size: 28px; fill: var(--muted); text-anchor: middle; }
+.bars-axis { margin: 4px 0 0; font-size: 30px; color: var(--body); }
 
 /* dots: rows of runs against a target line, ticks under the axis, legend top right */
 .dots-box { position: relative; }
@@ -339,23 +344,20 @@ html.theme-dark { --mark-muted: color-mix(in srgb, var(--muted) 65%, var(--bg));
 .chart .dtally { font: 700 32px var(--sans); fill: var(--ink); text-anchor: end; }
 .chart .dtally .t2 { fill: var(--accent-text); }
 
-/* graph: circles (certified: accent; drafted: surface with a muted outline), label and mono sub line under */
-.gbody { position: relative; justify-content: flex-start; }
-.gplot { position: absolute; }
-.chart .gedge { stroke: var(--muted); stroke-width: 2; opacity: 0.55; }
-.gnode circle, .gitem.drafted circle { fill: var(--surface); stroke: var(--muted); stroke-width: 2.5; }
-.chart .glabel, .chart .gsub {
-  text-anchor: middle; dominant-baseline: auto;
-  paint-order: stroke; stroke: var(--bg); stroke-width: 10px; stroke-linejoin: round; /* a halo where an edge passes */
-}
-.chart .glabel { font: 32px var(--serif); fill: var(--muted); }
+/* graph: boxes laid out by Graphviz (certified: accent fill with near-black text, the same in both themes; drafted:
+   surface with a muted outline), straight lines between their borders, legend above on the right */
+.gbody { justify-content: center; align-items: center; gap: 40px; }
+.gplot { display: flex; justify-content: center; width: 100%; }
+.chart .gedge { stroke: var(--muted); stroke-width: 2; }
+.gnode rect, .gitem.drafted rect { fill: var(--surface); stroke: var(--muted); stroke-width: 2; }
+.chart .glabel, .chart .gsub { text-anchor: middle; }
+.chart .glabel { font: 30px var(--sans); fill: var(--body); }
 .chart .gsub { font: 28px var(--mono); fill: var(--body); }
-.gnode.certified circle, .gitem.certified circle { fill: var(--accent); stroke: var(--accent); }
-.chart .gnode.certified .glabel { fill: var(--ink); }
-.gnode circle, .chart .glabel, .chart .gsub { transition: fill 0.4s, stroke 0.4s, opacity 0.4s; }
-/* reveal: certified nodes open drafted and light up on the next step (a custom fragment stays on screen) */
-.gnode.certified.lightup:not(.visible) circle { fill: var(--surface); stroke: var(--muted); }
-.chart .gnode.certified.lightup:not(.visible) .glabel { fill: var(--muted); }
-.chart .gnode.certified.lightup:not(.visible) .gsub { opacity: 0; }
-.glegend { position: absolute; left: 0; bottom: 0; display: flex; gap: 56px; }
+.gnode.certified rect, .gitem.certified rect { fill: var(--accent); stroke: var(--accent); }
+.chart .gnode.certified .glabel, .chart .gnode.certified .gsub { fill: var(--on-accent); }
+.gnode rect, .chart .glabel, .chart .gsub { transition: fill 0.4s, stroke 0.4s; }
+/* reveal: certified boxes open drafted and light up on the next step (a custom fragment stays on screen) */
+.gnode.certified.lightup:not(.visible) rect { fill: var(--surface); stroke: var(--muted); }
+.chart .gnode.certified.lightup:not(.visible) .glabel, .chart .gnode.certified.lightup:not(.visible) .gsub { fill: var(--body); }
+.glegend { align-self: flex-end; display: flex; gap: 48px; }
 .glegend .gitem { display: flex; align-items: center; gap: 14px; font-size: 30px; line-height: 44px; color: var(--body); }
