@@ -1,4 +1,4 @@
-"""The deck as data. tools/build_deck.py renders it; tools/check.py checks it; tools/build_gslides.py publishes it.
+"""The deck as data. tools/build_deck.py renders it; tools/check.py checks it. One file, one source of truth.
 
 DECK holds deck-wide settings. Each slide: id, layout (picks the renderer), kicker, title, layout fields, notes
 (speaker notes, plain paragraphs) and sources (label, target). A target is an https URL or a local path. Slides
@@ -30,7 +30,7 @@ HACKATHON = [
 ]
 
 DECK = {
-    "title": "Build Agents You Can Check",  # browser tab and Google Slides file name
+    "title": "Build Agents You Can Check",  # browser tab title
     "lang": "en-GB",
     "max_slides": 15,  # check.py fails above this; target 14
     "max_words": 45,  # visible words per slide, title excluded
@@ -148,14 +148,16 @@ SLIDES = [
             "Behind that URL, agentgateway federates four MCP servers into 30 tools: kagent 2, m3 5, registry 14, "
             "ontology 9; the prefix says who owns each. kagent runs agents inside Kubernetes, software that runs "
             "programs on a cluster of machines, here a small one on my laptop. This m3 serves the 100-patient demo. "
-            "One tool is hidden on purpose: execute_mimic_query, raw SQL over patient records, so the only way to it "
-            "is an agent with a human gate.",
+            "One tool is hidden on purpose: execute_mimic_query, raw SQL over patient records, so through the "
+            "gateway the only way to it is an agent with a human gate.",
             "Steal like an artist. m3 is the work of Rafi Al Attrach and his co-authors; I'm a contributor, not its "
             "author. The meaning layer is NVIDIA's; kagent, agentgateway and agentregistry are other people's too. "
             "Connecting each was configuration, not engineering. Before you write a tool, look for the one someone "
             "already built.",
             "- If asked about the newest MCP revision, 2026-07-28: none of these four servers speak it yet.",
             "- Hackathon credit, if asked: runner-up, Building Cool Agents track, Solo.io, May 2026.",
+            "- If asked: inside the cluster there's no NetworkPolicy yet, so a workload there could still reach m3 "
+            "directly. That's the next layer.",
         ],
         "sources": [
             MCP,
@@ -192,9 +194,9 @@ SLIDES = [
             "mixing two units.",
             "The right way is by itemid, the number MIMIC gives one lab test: 50813, 52442 and 53154 are blood "
             "lactate. Nothing hallucinated, nothing errored. The label just matched more than we meant.",
-            "To be fair to the models: this is the query a careful person writes on an unfamiliar schema, not one I "
-            "caught a model writing. Strong models usually dodge this one; the failures I saw were quieter, and "
-            "we'll come back to them.",
+            "To be fair to the models: this is the query a careful person writes on an unfamiliar schema. Strong "
+            "models usually dodge it. The small model in my cluster, gpt-4.1-mini, did write it in rehearsal, and "
+            "we'll come back to that in the demo.",
             "- MIMIC-IV demo data: for learning, never for clinical decisions.",
             "- If there's time: lactate isn't special. Back in the ICU within 48 hours: 8 stays; within 30 days: 21. "
             "Died in hospital: 15; has a death date: 31.",
@@ -333,8 +335,8 @@ SLIDES = [
             "'lactate', found nothing, and wrote LIKE '%lactate%', the slide-5 trap; I took the tool away rather "
             "than hoping the prompt would be obeyed. And when the lookup failed under load, it guessed a join on "
             "hadm_id. Both times the gate held the query for a human, which is the point of the gate.",
-            "Reuse certified meaning; gate the SQL the agent writes itself. The gate is about who wrote the "
-            "question, and who defined what it means.",
+            "Reuse certified meaning; gate the SQL the agent writes itself. The gate is per tool: every query the "
+            "agent writes waits for a person, and certified meaning is what makes that query quick to review.",
             "- Print the approval link in full: "
             "http://localhost:8090/agents/kagent/clinical-ops-agent/chat/<context_id>. A path segment, not "
             "?session=. make approve opens it too.",
@@ -385,27 +387,31 @@ SLIDES = [
             ["Three runs each", "same answer every time?"],
             ["Count the cost", "dollars, tokens, tool calls"],
         ],
-        "caption": "Caveat: the ontology version's prompt also gains three sentences.",
+        "caption": "Caveat: the ontology version's prompt gets a note too.",
         "factual": True,
         "notes": [
             "About two minutes.",
             "This is the part I most want you to take home. A demo that works once proves nothing. The agent here is "
             "Claude Code, run from a script, one question at a time, on full MIMIC-IV, not the demo agents.",
             "Start with the answer key: a gold answer per question, computed by me with SQL before scoring, and "
-            "corrected once, when an agent proved me wrong; that's two slides from now. Each run ends with one line "
-            "of JSON, the number or answerable: false, and run_eval.py checks it within a tolerance: exact for "
-            "simple counts, 1 or 2% for most others, a few tenths of a point for percentages. 29 questions, five of "
-            "them asked the way a clinician would, with the definition left open.",
+            "corrected once, when an agent proved me wrong; more on that at the end of the results. Each run ends "
+            "with one line of JSON, the number or answerable: false, and run_eval.py checks it within a tolerance: "
+            "exact for simple counts, 1 or 2% for most others, a few tenths of a point for percentages. 29 "
+            "questions, five of them asked the way a clinician would, with the definition left open.",
             "Then change one thing: m3's six tools, raw SQL included, against the same six plus seven ontology "
             "meaning tools. Same model, same base prompt, same 30-turn budget. I'm a physicist; an experiment "
             "changes one thing. Three runs each, because an agent that gives two answers to one question is telling "
             "you something. And count the cost.",
-            "Admit your confound: the ontology version's prompt adds four sentences that announce the tools, call "
-            "them certified, say how to look words up, and to do it first. Any lift belongs to the tools and the "
-            "note together.",
+            "Admit your confound: the ontology version's prompt adds a short note. It announces the tools, says "
+            "their definitions were reviewed and certified, says they were built on a 100-patient sample with SQLite "
+            "SQL to adapt, and says how search_terms and check_answerable search, and to look words up first. Its "
+            "search example even names the five certified terms. Any lift belongs to the tools and the note "
+            "together.",
             "The database ran on my laptop; the model is hosted, so query results went to Claude, through my Claude "
             "Code route, which I confirmed is approved under my PhysioNet data use agreement. Check yours before you "
-            "do this. The ontology was certified on the open demo, so nothing credentialed reached NVIDIA.",
+            "do this. The ontology was compiled and certified on the open demo, so Auto Ontology never profiled or "
+            "stored credentialed data. What did reach NVIDIA's models was the agent's own question text, through "
+            "check_answerable, and in these runs it never carried a query result.",
             "- Say 'version', not 'arm'.",
         ],
         "sources": [EVAL, QUESTIONS, ["run_eval.py", REPO + "eval/run_eval.py"], MIMIC_FULL],
@@ -449,7 +455,7 @@ SLIDES = [
     {
         "id": "eval-ontology",
         "layout": "table",
-        "kicker": "Results · with the ontology",
+        "kicker": "Results · with the ontology · full MIMIC-IV",
         "title": "Meaning helped where the question was open. It cost time.",
         "title_lines": ["Meaning helped where the question was open.", "It cost time."],
         "columns": ["Without ontology", "With ontology"],
@@ -470,15 +476,20 @@ SLIDES = [
             "Read that carefully. Gold on the vague five is our own house definition, so this measures that agents "
             "used the meaning we wrote down, not that the meaning is true. That is exactly what a governed "
             "definition is for: everyone gets the same number for the same words.",
-            "And it isn't free. Every lookup calls NVIDIA's hosted models, so a run took about 196 seconds instead "
-            "of 18 for Opus, and cost about 40% more. Small sample, too: 15 runs per cell on the vague questions, "
-            "and the ontology version's prompt had a four-sentence note the other didn't. Report all of that; "
-            "that's what makes a result believable.",
+            "And it isn't free. One of the seven tools, check_answerable, calls NVIDIA's hosted models: tens of "
+            "seconds a call, minutes when calls queue. The other six are plain database reads. So an Opus run took "
+            "about 196 seconds instead of 18, about 11 times slower, Haiku about 14 times, and Opus spent about 40% "
+            "more on Claude tokens.",
+            "NVIDIA's own test reads: judge an ontology by the lift it gives agent answers over the same agent "
+            "without it: higher accuracy, with fewer tool calls and tokens. Here the accuracy half held, on the vague "
+            "questions. The efficiency half didn't: more tool calls, more tokens, slower runs.",
+            "Small sample, too: 15 runs per cell on the vague questions, and the ontology version's prompt had a "
+            "short note the other didn't. Report all of that; that's what makes a result believable.",
             "- Say 'matched our definition', never 'accuracy', for the vague rows.",
             "- If asked for overall numbers: Opus 92% to 100%, Haiku 88.5% to 95.4%, all 29 questions, three runs "
             "each.",
         ],
-        "sources": [EVAL, RESULTS, MIMIC_FULL],
+        "sources": [EVAL, RESULTS, MIMIC_FULL, NVIDIA_AO],
     },
     {
         "id": "eval-me",
@@ -531,10 +542,13 @@ SLIDES = [
             "evaluate: gold answers, change one thing, three runs.",
             "So, this week. One: clone the repo on the feat/auto-ontology branch, run make create, make ports and "
             "make ontology-seed, then edit one agent's YAML and watch what changes. I tested it with 8 CPUs and 14 "
-            "GB for Docker or podman, so think a 16 GB laptop at least, an OpenAI key and a free NVIDIA one, and "
-            "about 40 minutes for the first build. Two: write down one definition and change it by pull request. "
-            "Three: five questions, gold answers, three runs each. Three needs no cluster, so start there on a "
-            "smaller laptop. You'll learn more from the disagreements than from the scores.",
+            "GB for Docker or podman, so a 16 GB laptop is the floor, with little to spare. You need an OpenAI key "
+            "with billing set up, a free NVIDIA one, and an MCP client: Claude Code needs a paid Claude plan or API "
+            "credits, but any MCP client can use the same URL, VS Code with Copilot for one. Budget about an hour "
+            "and a half the first time: about 40 minutes for make create on a fresh machine, then about 45 more "
+            "while make ontology-seed drafts the ontology. Two: write down one definition and change it by pull "
+            "request. Three: five questions, gold answers, three runs each. Three needs no cluster, so start there "
+            "on a smaller laptop. You'll learn more from the disagreements than from the scores.",
             "The MIMIC-IV demo is open; full MIMIC-IV needs CITI training and a PhysioNet data use agreement. Either "
             "way, it's for learning, never for clinical decisions. Thank you.",
             "- Clone command for the chat: git clone -b feat/auto-ontology "

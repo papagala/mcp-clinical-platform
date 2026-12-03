@@ -1,15 +1,17 @@
 # Eval: does certified meaning make the same agent more accurate?
 
 NVIDIA's own test for an ontology: *"Judge an ontology by the lift it gives
-agent answers over the same agent without it."* This is that test, on full
-MIMIC-IV.
+agent answers over the same agent without it: higher accuracy, with fewer tool
+calls and tokens."* This runs that test on full MIMIC-IV. The accuracy half
+held, on the underspecified questions; the efficiency half did not: with the
+ontology, runs used more tool calls and more tokens, and were 11–14× slower.
 
 ## Design
 
 | | bare | ontology |
 |---|---|---|
 | Agent | Claude Code headless (`claude -p`), same model | same |
-| Prompt | same base prompt | same, plus a three-sentence note: the ontology exists, its definitions are certified, look clinical words up there before writing SQL |
+| Prompt | same base prompt | same, plus a short note (`ONTOLOGY_NOTE` in [run_eval.py](run_eval.py)): it announces the meaning tools, says their definitions were reviewed and certified, says they were built on a 100-patient sample with SQLite SQL to adapt to DuckDB, and says how `search_terms` and `check_answerable` search and to look clinical words up first. Its `search_terms` example names the five certified terms (Patient, Hospital Admission, ICU Stay, Lab Event, ICU Infusion). |
 | Data | full MIMIC-IV v2.2 via local `m3-full` (DuckDB) | same |
 | Tools | m3's six tools, including raw SQL | the same six, **plus** Auto Ontology's seven read-only meaning tools via agentgateway |
 | Budget | 30 turns, no shell, files or web | same |
@@ -36,10 +38,14 @@ tokens, cost and time.
 
 ## Why the ontology is certified on the demo
 
-Full MIMIC-IV is credentialed under the PhysioNet DUA, and PhysioNet's guidance
-rules out sending credentialed data to third-party online model APIs. Auto
-Ontology's compile profiles real column values and sends them to its models,
-here NVIDIA's hosted endpoints. So the ontology is compiled and certified on
+Full MIMIC-IV is credentialed under the PhysioNet DUA, which prohibits sharing
+the data with third parties, including through model APIs.
+[PhysioNet's guidance](https://physionet.org/news/post/gpt-responsible-use)
+names a few hosted services as acceptable under conditions: Azure OpenAI with
+human review opted out, Amazon Bedrock, Gemini on Vertex AI, and Anthropic
+Claude. NVIDIA's hosted endpoints are not among them, and Auto Ontology's
+compile profiles real column values and sends them to its models, here those
+NVIDIA endpoints. So the ontology is compiled and certified on
 the **open demo** (ODbL, 100 patients, the same 31 tables), and the agent applies
 that meaning to the full data. `ask_question` is excluded because it executes on
 the demo database, and an answer must never mix datasets.
@@ -73,9 +79,20 @@ Claude through the operator's Claude Code route (the run logs show which:
 a tool returns go to that model. Running the eval on full MIMIC-IV is only
 allowed if that route is approved under your PhysioNet DUA; for the runs behind
 this repo's numbers, the operator confirmed it is. If yours isn't, run both arms
-on the open demo instead. What the design does guarantee is narrower: no
-credentialed row reaches NVIDIA's hosted models, because Auto Ontology only ever
-sees the demo.
+on the open demo instead.
+
+**Auto Ontology was compiled and certified on the open demo only**, so it never
+profiled or stored credentialed data. One channel does carry text from the
+full-data runs to NVIDIA's hosted models: in the ontology arm,
+`check_answerable` sends the question the agent writes to Auto Ontology, which
+passes it to NVIDIA's models. It is the only one of the seven ontology tools
+that calls a model; the other six are plain database reads inside the cluster.
+The agent has already seen full-MIMIC results when it writes that question, and
+nothing filters it. In these runs it never carried a query result: across 123
+`check_answerable` calls, the arguments were question text, and none contained
+a value from an earlier tool result (checked in the transcripts). If you change
+the model or the prompt, check yours again, or run the ontology arm on the
+demo.
 
 `eval/results/` (gold values, transcripts, scores) is gitignored and must stay
 that way: transcripts contain rows from a credentialed dataset. Only aggregate
@@ -91,7 +108,11 @@ results, such as accuracy per arm, belong on a slide.
   mimic-code). The consistency score shows how often the bare agent picks a
   different convention from one run to the next.
 - The ontology arm's prompt mentions the ontology; without that, an agent may
-  never call it. The note is three sentences, in `run_eval.py`
-  (`ONTOLOGY_NOTE`), and it does more than announce the tools: it says the
-  definitions are certified and tells the agent to look words up first. So any
-  lift belongs to the tools and the note together.
+  never call it. The note (`ONTOLOGY_NOTE` in `run_eval.py`) does more than
+  announce the tools: it says their definitions were reviewed and certified,
+  that they were built on a 100-patient sample with SQLite SQL to adapt to
+  DuckDB, and how `search_terms` and `check_answerable` search, and it tells the
+  agent to look words up first. Because `search_terms` matches names only, its
+  example list, which is exactly the five certified terms, is a real hint. All
+  ontology-arm runs used this version of the note. So any lift belongs to the
+  tools and the note together.

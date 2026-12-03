@@ -255,10 +255,15 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   from this repository. You need:</p>
   <ul class="list narrow">
     <li><strong>kind, kubectl, helm, uv and jq</strong>, plus Docker or Podman. We verified on
-    Podman with an 8 CPU / 14 GiB virtual machine.</li>
-    <li><strong>Claude Code</strong>, which drives the whole demo.</li>
+    Podman with an 8 CPU / 14 GiB virtual machine
+    (<code>podman machine init --cpus 8 --memory 14336</code>; Podman's default is too small).
+    The README has the Docker Desktop and Linux equivalents.</li>
+    <li><strong>Claude Code</strong>, which drives the whole demo. It needs a paid Claude plan or
+    API credits. Any MCP client can use the same address instead: VS Code with Copilot reads
+    <code>.vscode/mcp.json</code>, and the agent console at <code>localhost:8090</code> can run
+    prompts 4 and 5 directly.</li>
     <li><strong>Two API keys</strong> in <code>.env</code>: <code>OPENAI_API_KEY</code> (the
-    agents in the cluster run on gpt-4.1-mini) and <code>NVIDIA_API_KEY</code> (Auto Ontology's
+    agents in the cluster run on gpt-4.1-mini; the OpenAI account needs billing set up) and <code>NVIDIA_API_KEY</code> (Auto Ontology's
     models; free at <a href="https://build.nvidia.com" target="_blank" rel="noopener">build.nvidia.com</a>,
     starts <code>nvapi-</code>). <code>make create</code> refuses to start if either is
     missing or still the template placeholder.</li>
@@ -297,7 +302,9 @@ claude                   # open Claude Code here, in the repo folder</pre><butto
       30-day token kept in a Kubernetes Secret), waits for the draft, then certifies
       <code>ontology/clinical-definitions.yaml</code>: 5 terms, 8 SQL definitions.</p>
       <p class="sub">The draft took about 45 minutes and produced 31
-      terms. Safe to run again.</p>
+      terms, so the first time is about an hour and a half with <code>make create</code>.
+      Every <code>make create</code> starts from an empty cluster and redoes the draft. Safe to run
+      again on the same cluster.</p>
     </div>
     <div class="move">
       <div class="n">CLAUDE</div>
@@ -314,6 +321,11 @@ claude                   # open Claude Code here, in the repo folder</pre><butto
     <p><strong>The gateway at :4000 returns nothing</strong> right after the first
     <code>make create</code>: the port-forward started before the gateway existed. Run
     <code>make ports</code> again.</p>
+    <p><strong><code>make status</code> shows kagent-controller restarting</strong>
+    (<code>CrashLoopBackOff</code>) even though <code>make create</code> said it was ready. On a
+    cold build it starts before its database has downloaded; in one run it took about 26
+    minutes to settle. Wait, and re-run <code>make status</code> until every app is
+    <code>Synced/Healthy</code> before <code>make ports</code>.</p>
     <p><strong><code>ontology_check_readiness</code> says "no database connection".</strong> A
     known quirk in Auto Ontology 1.3.0 when the database is configured the way SQLite has to be.
     The SQL still runs; ignore it.</p>
@@ -396,15 +408,20 @@ claude                   # open Claude Code here, in the repo folder</pre><butto
   </div>
 
   <div class="prompt">
-    <div class="tag">Prompt 3 — the refusal</div>
+    <div class="tag">Prompt 3 — the refusal <span class="pill" style="margin-left:8px;border:1px solid var(--line-2);color:var(--muted)">optional · a slide in the talk</span></div>
     <h3>Ask something the data can't answer</h3>
     <p>The demo holds MIMIC-IV's hospital and ICU records. The emergency department module isn't
     part of it.</p>
     <div class="cp"><pre>What ED triage acuity (ESI) did these patients arrive with? Check with ontology_check_answerable before you answer.</pre><button class="cpbtn">Copy</button></div>
-    <p class="watch"><b>Watch for:</b> low coverage, then an answer that says what this data
-    can't tell you, ideally with the closest question it can answer. Not a made-up number.</p>
-    <p class="watch proves"><b>Proves:</b> an agent can say "not from this data", but only if it
-    has a cheap way to check coverage before it starts writing SQL.</p>
+    <p class="watch"><b>Watch for:</b> about a minute of waiting (72 seconds in rehearsal). Then
+    partial coverage, 0.5 in rehearsal: "patients" matched and nothing matched triage acuity.
+    Then an answer that says what this data can't tell you, ideally with the closest question it
+    can answer. Not a made-up number.</p>
+    <p class="watch proves"><b>Proves:</b> "not from this data" is a correct answer, and worth
+    testing for. Coverage is a hint, not a verdict: it counts column mappings only, and an
+    answerable lactate question scored 0.0, so read which candidates come back, not just the
+    number. In the eval, both models declined all three unanswerable questions in every run even
+    without the ontology.</p>
   </div>
 
   <h3 style="margin-top:40px">Prompts 4 and 5 are a pair</h3>
@@ -490,15 +507,24 @@ claude                   # open Claude Code here, in the repo folder</pre><butto
   <h2>The eval</h2>
   <p class="narrow">A demo shows that something can work. An eval shows whether it helps. NVIDIA's
   README sets the test: <em>"Judge an ontology by the lift it gives agent answers over the same
-  agent without it."</em> So we built that test; the bare arm's results are below.</p>
+  agent without it: higher accuracy, with fewer tool calls and tokens."</em> So we built that
+  test; results for both arms are below. The accuracy half held on the underspecified
+  questions. The efficiency half did not.</p>
 
   <div class="note warn">
     <span class="lab">A different dataset</span>
     <p>The eval runs on <strong>full MIMIC-IV v2.2</strong> through a local copy of m3, not on the
     demo above. Full MIMIC-IV is credentialed (CITI training plus the PhysioNet data use
     agreement), it is not part of <code>make create</code>, and its numbers are never mixed with
-    the demo's. The ontology was certified on the open demo, so no credentialed row reaches
-    NVIDIA's hosted models: it contributes meaning, not rows.</p>
+    the demo's. The ontology was compiled and certified on the open demo only, so Auto Ontology
+    never profiled or stored credentialed data: it contributes meaning, not rows.</p>
+    <p>Two things did leave the laptop. <strong>Query results went to the eval agent's own
+    model</strong>: Claude, through our Claude Code route, which we confirmed is approved under
+    our PhysioNet data use agreement. Check yours before running the eval on full data; if it
+    isn't approved, use the demo. And in the ontology arm, <strong>the agent's question text went
+    to NVIDIA's models</strong> through <code>check_answerable</code>. In these runs that text
+    never carried a query result, but nothing in the design stops it, so check your
+    transcripts.</p>
   </div>
 
   <div class="moves">
@@ -506,7 +532,11 @@ claude                   # open Claude Code here, in the repo folder</pre><butto
       <div class="n">TWO ARMS</div>
       <h3>Same agent, with and without</h3>
       <p>Claude Code headless (<code>claude -p</code>), same model, base prompt and turn budget;
-      the ontology arm's prompt adds a short note that the ontology exists. The bare arm has m3's
+      the ontology arm's prompt adds a short note: it announces the meaning tools, says their
+      definitions were reviewed and certified, says they were built on a 100-patient sample with
+      SQLite SQL to adapt, and says how <code>search_terms</code> and
+      <code>check_answerable</code> search and to look words up first. Its search example names
+      the five certified terms. The bare arm has m3's
       six tools, raw SQL included. The ontology arm has the same six plus seven read-only meaning
       tools through the gateway.</p>
       <p class="sub">That note is a known confound: the arms differ in the tools and in it.
@@ -531,9 +561,10 @@ claude                   # open Claude Code here, in the repo folder</pre><butto
     </div>
     <div class="move">
       <div class="n">DATA HANDLING</div>
-      <h3>Results stay on the laptop</h3>
+      <h3>Result files stay on the laptop</h3>
       <p>Gold values, transcripts and scores are gitignored, because transcripts contain rows
-      from a credentialed dataset.</p>
+      from a credentialed dataset. The query results themselves went to the agent's model, as
+      the note above says.</p>
       <p class="sub">Only aggregates, like the table below, are shared.</p>
     </div>
   </div>
@@ -569,7 +600,10 @@ claude                   # open Claude Code here, in the repo folder</pre><butto
     questions, matching our house definition: Opus <strong>8/15 → 15/15</strong>, Haiku
     <strong>6/15 → 11/15</strong>; "ICU readmissions" went from 0/3 to 3/3 on Opus, answering 3,633
     every time. Opus also gave the same answer on all 29 questions in every run (26 without). The
-    cost: runs were about 11× slower, because every lookup calls NVIDIA's hosted models. Gold on the
+    cost: runs were about 11× slower on Opus and 14× on Haiku, mostly waiting on
+    <code>check_answerable</code>, the one lookup tool that calls NVIDIA's hosted models. They
+    also used more tool calls and tokens, not fewer, so by NVIDIA's own test this is half a
+    pass. Gold on the
     vague questions is our own definition, so this shows agents used the meaning we wrote down, not
     that it is true. Small sample: 15 runs per cell.</p>
   </div>
@@ -751,8 +785,9 @@ Save it to ~/.claude/agents/ so I can use it in any project.</pre><button class=
     </a>
     <a class="lk" href="slides.html">
       <span class="t">Slides</span>
-      <span class="d">From Ideas to Agents, the earlier talk this repo backs. The current deck,
-      Access Is Not Understanding, builds from <code>talk/</code>.</span>
+      <span class="d">Build Agents You Can Check, the deck from this talk. Press <code>S</code>
+      for speaker notes; the source is in <code>talk/</code>. The earlier talk, From Ideas to
+      Agents, is in <code>main</code>'s history.</span>
     </a>
     <a class="lk" href="https://github.com/papagala/mcp-clinical-platform" target="_blank" rel="noopener">
       <span class="t">This repository</span>

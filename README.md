@@ -26,6 +26,7 @@ Average the blood lactate in a clinical database by matching the test's label (`
 |---|---|
 | [`index.html`](index.html) | The guided demo: the story and copy-paste prompts. Open it in a browser, or `python3 -m http.server 8000`. |
 | [`deep-dive.html`](deep-dive.html) | Technical detail: Claude Code config, how the gate is enforced, what broke along the way. Most of it predates the ontology layer; for setup, the [Quickstart](#quickstart) below is current. |
+| [`ontology.html`](ontology.html) | The meaning layer explained, with an interactive graph of the ontology. Opens offline as a local file. It is a snapshot of the author's `make ontology-seed` run (31 drafted terms, 5 certified): your certified terms will match, your drafted names and links may differ. Your own ontology is live in the Auto Ontology UI at http://localhost:3000 → Semantic graph (login printed by `make ports`). To redraw this page from your cluster after `make ontology-seed`: `uv run --no-project --python 3.12 ontology/export_graph.py && uv run --no-project --python 3.12 ontology/build_html.py`. |
 | [`talk/`](talk/) | Source of the deck *Build Agents You Can Check*; `make -C talk run` builds and serves it (see [`talk/README.md`](talk/README.md)). [`slides.html`](slides.html) is the built copy: open it in a browser, press `S` for speaker notes. After editing, `make -C talk check && cp talk/build/slides.html slides.html`. The earlier talk, *From Ideas to Agents*, is in `main`'s history. |
 | [`eval/`](eval/README.md) | The agentic eval: the same agent with and without the ontology. |
 
@@ -64,7 +65,7 @@ flowchart LR
   KA --> MDA["medical-data-agent<br/>ungated, no SQL tool"]
   KA --> COA["clinical-ops-agent<br/>approval-gated"]
   MDA -->|"8 ontology tools"| OM
-  COA -->|"5 ontology read tools"| OM
+  COA -->|"4 ontology read tools"| OM
   COA -->|"6 m3 tools<br/>raw SQL gated"| M3
   COA -->|"K8s tools<br/>mutations gated"| KTS["kagent-tool-server<br/>Kubernetes API"]
   OM -->|"viewer API token"| AO["NVIDIA Auto Ontology"]
@@ -89,7 +90,7 @@ The contrast between them is the governance story.
 | | [`medical-data-agent`](deploy/kagent-resources/medical-data-agent.yaml) | [`clinical-ops-agent`](deploy/kagent-resources/clinical-ops-agent.yaml) |
 |---|---|---|
 | Job | Answer clinical questions | Operate the clinical data plane; raw SQL when nothing curated fits |
-| Tools | 8 ontology tools (all but `check_readiness`). No m3 tools, no SQL tool. | 8 Kubernetes tools, 6 m3 tools, 5 ontology read tools |
+| Tools | 8 ontology tools (all but `check_readiness`). No m3 tools, no SQL tool. | 8 Kubernetes tools, 6 m3 tools, 4 ontology read tools (no `search_terms`: it matches term names only, so in rehearsal the agent searched "lactate", found nothing and fell back to `LIKE '%lactate%'`; `check_answerable` finds definitions by meaning) |
 | Writes SQL? | No. `ask_question` writes SQL grounded in the certified definitions and returns it with the answer. | Yes, after reading the certified definitions and reusing their SQL |
 | Gated | No, by design | Yes: `k8s_delete_resource`, `k8s_apply_manifest`, `k8s_patch_resource`, `execute_mimic_query` |
 | Model | `gpt-4.1-mini` (OpenAI) | `gpt-4.1-mini` (OpenAI) |
@@ -146,17 +147,31 @@ Why NGC and not the chart in NVIDIA's git repo: the git chart's `alembicRevision
 
 | You need | Why |
 |---|---|
-| Docker Desktop or podman, with roughly 8 CPU and 14 GiB for the VM | Verified on Kind + podman at 8 CPU / 14 GiB |
+| Docker Desktop or podman, with a VM of 8 CPU and 14 GiB | Tested at that size, on Kind + podman. The pods request about 3.6 CPU and 5.3 GiB before they do any work, so a smaller VM is untested; podman's default machine (2 GiB) is too small. On Linux, Docker runs natively and there is no VM, but the host needs the same headroom. |
 | `kind`, `kubectl`, `helm`, `uv` | `make create` checks for them (`uv` runs `make ontology-seed`) |
 | `jq` | `make ports` and `make approve` use it |
-| `OPENAI_API_KEY` | kagent's agents run on `gpt-4.1-mini` |
+| `OPENAI_API_KEY` | kagent's agents run on `gpt-4.1-mini`. OpenAI's API is pay-as-you-go, so the account needs billing set up. |
 | `NVIDIA_API_KEY` (`nvapi-…`, free at [build.nvidia.com](https://build.nvidia.com)) | Auto Ontology's models |
-| [Claude Code](https://claude.com/claude-code) | The MCP client the demo runs in |
+| [Claude Code](https://claude.com/claude-code) | The MCP client the demo runs in. It needs a paid Claude plan or Anthropic API credits. No Claude Code? Any MCP client can use the same URL: VS Code + Copilot picks it up from [`.vscode/mcp.json`](.vscode/mcp.json), and the kagent UI at http://localhost:8090 can run the agent prompts (4 and 5) directly. |
+
+**Size the VM before `make create`.** With too little memory the pods sit `Pending` and `make create` still ends without saying why.
+
+```bash
+# podman, new machine
+podman machine init --cpus 8 --memory 14336 --now
+# podman, existing machine
+podman machine stop && podman machine set --cpus 8 --memory 14336 && podman machine start
+# Docker Desktop: Settings → Resources → CPUs 8, Memory 14 GB → Apply & restart
+```
+
+If pods stay `Pending`, `kubectl describe pod <name> -n kagent` says `Insufficient memory` or `Insufficient cpu`.
 
 ### Build it
 
 ```bash
 brew install kind kubectl helm uv jq
+# Linux without Homebrew: install each from its own page (kind.sigs.k8s.io, kubernetes.io/docs/tasks/tools,
+# helm.sh/docs/intro/install, docs.astral.sh/uv); jq comes from apt or dnf.
 
 git clone -b feat/auto-ontology https://github.com/papagala/mcp-clinical-platform.git
 cd mcp-clinical-platform
@@ -174,8 +189,10 @@ Clone with `-b feat/auto-ontology` until that branch is merged: `main` doesn't h
 |---|---|---|
 | `make create` | about 40 min on a fresh machine | Refuses to start if either key is missing or still the template placeholder. Mostly serial image pulls (about 3 GB). It deletes any old cluster first, so expect the pulls again on every run. All six ArgoCD apps should end `Synced/Healthy`. |
 | `make ports` | seconds | Prints the Auto Ontology and ArgoCD admin passwords. If `:4000` answers empty right after a first `make create`, the gateway proxy wasn't up yet: run `make ports` again. |
-| `make ontology-seed` | about 45 min on first run | Waits for Auto Ontology to draft 31 terms, then certifies 5 terms and 8 SQL definitions. Idempotent. |
+| `make ontology-seed` | about 45 min on each fresh cluster | Waits for Auto Ontology to draft 31 terms, then certifies 5 terms and 8 SQL definitions. `make create` starts from an empty cluster, so every rebuild redoes this draft and its NVIDIA model calls. Idempotent: re-running it on the same cluster is quick. |
 | `make registry-seed` | seconds | Publishes 4 servers and 2 agents. Idempotent. |
+
+So the first time, budget about an hour and a half from `make create` to a working demo.
 
 > **ArgoCD deploys from GitHub, not from your working copy.** The `m3` and `auto-ontology` Applications track the `feat/auto-ontology` branch of `papagala/mcp-clinical-platform` (they switch to `HEAD` on merge). To change what they deploy, fork the repo and point `repoURL` at your fork. The gateway resources, the agents and `clinical-definitions.yaml` are applied from your local files.
 
@@ -197,7 +214,7 @@ If `/mcp` shows *Failed to connect*, the port-forward is down: run `make ports`,
 | kagent UI (approvals) | http://localhost:8090 |
 | kagent API (task states) | http://localhost:8083 |
 | agentregistry UI | http://localhost:12121 |
-| Auto Ontology UI | http://localhost:3000 (admin credentials printed by `make ports`) |
+| Auto Ontology UI | http://localhost:3000 (admin credentials printed by `make ports`; the ontology is under **Semantic graph**) |
 | Auto Ontology MCP for people (OAuth) | http://localhost:3003/mcp |
 | ArgoCD | https://localhost:8080 |
 
@@ -227,7 +244,7 @@ The demo runs in **Claude Code over MCP**, guided by [`index.html`](index.html).
 |---|---|---|
 | **1. Reach** | Which tools do you have from `mcp-clinical-platform`? Group them by server. | One URL, 30 tools, four prefixes: `kagent_` 2, `m3_` 5, `registry_` 14, `ontology_` 9. There is no `execute_mimic_query`. |
 | **2. The trap** | What share of patients are Black? (or: what is the average blood lactate?) | `m3_get_race_distribution` counts **admissions**: 17.5% (48 of 275) for BLACK/AFRICAN AMERICAN alone, or 18.5% (51 of 275) if the agent adds BLACK/CAPE VERDEAN. The certified `patient_race_group` counts **patients**: 10% (10 of 100). Two things differ: the unit (admissions vs patients) and the grouping. Lactate: certified 2.41 mmol/L. The 356.4 you'd get matching by label needs raw SQL, which the gateway doesn't expose; it is quoted in the definition's description, not reproduced live. |
-| **3. The refusal** | Ask something the data can't answer, such as ED triage acuity (the ED module isn't in the demo). | `check_answerable` reports low coverage, and the agent says what the data can't answer instead of guessing. |
+| **3. The refusal** (optional; the talk shows it on a slide) | Ask something the data can't answer, such as ED triage acuity (the ED module isn't in the demo). | `check_answerable` matches *patients* but nothing for *triage acuity* (coverage 0.5 in rehearsal, after about a minute), and the agent says what the data can't answer instead of guessing. Coverage counts column mappings only (an answerable lactate question scored 0.0), so treat it as a hint and read which candidates come back. In the eval, both models declined all three unanswerable questions even without the ontology. |
 | **4. Agents share the meaning** | Ask `kagent/medical-data-agent`: what is the average blood lactate, in mmol/L? | About 2.41 mmol/L via `blood_lactate_mmol_l`, with the SQL that ran. It has no SQL tool of its own: Auto Ontology's `ask_question` wrote that SQL, grounded in the certified definition. |
 | **5. The gate** | Ask `kagent/clinical-ops-agent`: of ICU stays with a first-day lactate above 2 mmol/L, how many died in hospital? | No curated tool joins those. The agent grounds in `hyperlactatemia_day1` and `in_hospital_mortality`, names the join as the new part, and `execute_mimic_query` parks: `confirmation_requested` / `TASK_STATE_INPUT_REQUIRED`. After approval: 10 of the 42 stays died in hospital. |
 
@@ -345,18 +362,23 @@ The agent token expires after 30 days. `make ontology-seed` notices an invalid t
 
 ## Evaluating the agent
 
-> "Judge an ontology by the lift it gives agent answers over the same agent without it." — [NVIDIA Auto Ontology README](https://github.com/NVIDIA/auto-ontology)
+> "Judge an ontology by the lift it gives agent answers over the same agent without it: higher accuracy, with fewer tool calls and tokens." — [NVIDIA Auto Ontology README](https://github.com/NVIDIA/auto-ontology)
 
-[`eval/`](eval/README.md) is that test, run on **full MIMIC-IV v2.2** (credentialed) through a local `m3-full` server. Everything below in this section is full-dataset, not the demo.
+[`eval/`](eval/README.md) is that test, run on **full MIMIC-IV v2.2** (credentialed) through a local `m3-full` server. Everything below in this section is full-dataset, not the demo. In short: the accuracy half held on the underspecified questions; the efficiency half did not.
 
 | | bare arm | ontology arm |
 |---|---|---|
-| Agent | Claude Code headless (`claude -p`) | same model, base prompt and turn budget; the ontology arm's prompt adds a short note that the ontology exists |
+| Agent | Claude Code headless (`claude -p`) | same model, base prompt and turn budget; the ontology arm's prompt adds a short note (`ONTOLOGY_NOTE` in [`run_eval.py`](eval/run_eval.py)): it announces the meaning tools, says their definitions were reviewed and certified, says they were built on a 100-patient sample with SQLite SQL to adapt to DuckDB, and says how `search_terms` and `check_answerable` search and to look clinical words up first. Its `search_terms` example names the five certified terms. |
 | Tools | m3's 6 tools, including raw SQL | the same 6, plus 7 ontology meaning tools via the gateway (no `ask_question`, which executes on the demo) |
 | Questions | 29: 12 certified-concept, 6 uncertified traps, 3 controls, 3 unanswerable, 5 underspecified (asked the way a clinician would; gold is the certified house definition, so they measure agreement with it, not truth) | same |
 | Reps | 3 per question | same |
 
-The ontology was certified on the **open demo**, so no credentialed row reaches NVIDIA's hosted models (PhysioNet DUA). It contributes meaning, not rows, and SQL only ever runs on the full data.
+The ontology was compiled and certified on the **open demo** only, so Auto Ontology never profiled or stored credentialed data. Two things did leave the laptop during the full-data runs:
+
+- **Query results, to the eval agent's own model.** Both arms run on Claude through the operator's Claude Code route, which the operator confirmed is approved under their PhysioNet DUA. Check that your own route is approved before you run the eval on full data. If it isn't, run both arms on the open demo.
+- **Question text, to NVIDIA's models.** In the ontology arm, `check_answerable` sends the question the agent writes to NVIDIA's hosted models. In these runs that text never carried a query result (checked in the transcripts), but nothing in the design stops an agent from pasting one in, so check yours.
+
+The ontology contributes meaning, not rows, and SQL only ever runs on the full data. More in [eval/README.md](eval/README.md#data-handling).
 
 ### Bare-arm results
 
@@ -395,10 +417,11 @@ How to read it:
 
 - **Well-posed questions:** nothing to add; both arms sit at the ceiling.
 - **Underspecified questions:** the agent looked up the certified definition and used it. "ICU readmissions" went from 0/3 to 3/3 on Opus, answering 3,633 every time. Gold here *is* the house definition, so this measures that agents used the meaning we wrote down, not that the meaning is true.
-- **It costs time:** every lookup calls NVIDIA's hosted models through `check_answerable`, so runs were about 11× slower (and ~40% more expensive on Opus). Haiku's consistency did not improve.
+- **It costs time:** one of the seven meaning tools, `check_answerable`, calls NVIDIA's hosted models (20–30 s a call on its own, minutes when calls queue under the eval's parallel load); the other six are plain database reads. Runs were about 11× slower on Opus (18 → 196 s) and 14× on Haiku (10 → 141 s), and ~40% more expensive on Opus in Claude tokens. Haiku's consistency did not improve.
+- **Half of NVIDIA's test:** it asks for higher accuracy *with fewer tool calls and tokens*. The accuracy half held, on the underspecified questions. The efficiency half did not: tool calls per run went up (Opus 2.7 → 5.1, Haiku 3.7 → 4.6), and so did input tokens (Opus ~110k → ~165k, Haiku ~112k → ~136k).
 - **Small sample:** 15 runs per cell on the underspecified questions. Treat the direction as the finding, not the decimals.
 
-**Known confound:** the arms differ in the meaning tools *and* in the short prompt note that announces them (in [`run_eval.py`](eval/run_eval.py)). Without the note an agent may never call the tools, so any lift belongs to the pair, not to the tools alone.
+**Known confound:** the arms differ in the meaning tools *and* in the short prompt note described above. Without the note an agent may never call the tools, and naming the five certified terms is itself a hint, so any lift belongs to the pair, not to the tools alone.
 
 What a student can take from the design: change as little as possible, and name anything else that differs; compute gold answers independently of the agent (`gold_sql` in [`questions.yaml`](eval/questions.yaml)); include traps, controls and questions with no answer; repeat runs to see consistency, not just accuracy; record cost. Transcripts and scores go to `eval/results/`, which is gitignored because they contain credentialed rows. Only aggregates belong on a slide.
 
@@ -458,6 +481,7 @@ The revision is capped by agentgateway v1.0.1 (rmcp 0.16). Bumping it alone woul
 | Symptom | Cause | What to do |
 |---|---|---|
 | `:4000` answers empty after the first `make create` | `make ports` ran before `agentgateway-proxy` existed | Run `make ports` again |
+| After `make create` says it is ready, `make status` shows `kagent-controller` in `CrashLoopBackOff` with several restarts, or apps not `Healthy` | On a cold build the controller starts before its `kagent-postgresql` image has pulled, and fails its database migration until Postgres answers (about 26 minutes and 8 restarts in one run). `make create`'s wait loops time out quietly, so it can print ready before every app is healthy. | Wait: it recovers on its own. Re-run `make status` until all six apps are `Synced/Healthy`, then run `make ports` and `make ontology-seed`. |
 | m3 or ontology tool calls return nothing | A stateful server behind the stateless gateway | Check all three stateless settings above |
 | `check_readiness` says "no database connection" | Upstream, Auto Ontology 1.3.0: connections from `CONNECTION_STRINGS` (the only way to add SQLite or DuckDB) don't count, though SQL runs fine | Ignore it. `medical-data-agent` doesn't get this tool. |
 | `LIKE '%Administered%'` is blocked | m3's validator rejects any SQL containing `ADMIN`, `KEY`, `AUTH` or `USER` | Not the governance gate. Don't improvise such a query live. |
@@ -507,9 +531,14 @@ mcp-clinical-platform/
 ├── .env.template                 OPENAI_API_KEY, NVIDIA_API_KEY
 ├── .mcp.json                     Claude Code → the gateway
 ├── index.html, deep-dive.html    the demo guide and the technical detail
-├── talk/                         the deck (slide-deck-builder)
+├── ontology.html                 the ontology explainer and graph (generated; edit ontology/ontology.template.html)
+├── slides.html                   the built deck
+├── talk/                         the deck's source (slide-deck-builder)
 ├── ontology/
-│   └── clinical-definitions.yaml the certified meaning; change it by pull request
+│   ├── clinical-definitions.yaml the certified meaning; change it by pull request
+│   ├── export_graph.py           live ontology → graph.json (metadata only, as the agents' viewer account)
+│   ├── graph.json                the snapshot behind ontology.html
+│   └── build_html.py, ontology.template.html   build ontology.html from graph.json
 ├── eval/                         agentic eval; results/ is gitignored
 ├── deploy/
 │   ├── kind/                     cluster config
@@ -578,7 +607,7 @@ This repo was **runner-up in the Building Cool Agents track** of [Solo.io's 2026
 
 ## Licence
 
-This repository's own code and docs: Apache 2.0.
+This repository's own code and docs: Apache 2.0 (see [`LICENSE`](LICENSE)).
 
 Third-party components keep their own licences:
 

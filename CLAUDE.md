@@ -16,7 +16,7 @@ make approve        # open the most recent clinical-ops-agent session, if it is 
 make destroy        # tear down
 ```
 
-`.env` (copy `.env.template`) needs two keys, and `make create` refuses to start if either is missing or still the template placeholder: `OPENAI_API_KEY` (kagent's agents) and `NVIDIA_API_KEY` (`nvapi-…`, free at build.nvidia.com; Auto Ontology's models). The first run on a fresh machine takes ~40 min, mostly serial image pulls (~3 GB). `make create` deletes the cluster first, so expect the pulls again on every re-run.
+`.env` (copy `.env.template`) needs two keys, and `make create` refuses to start if either is missing or still the template placeholder: `OPENAI_API_KEY` (kagent's agents) and `NVIDIA_API_KEY` (`nvapi-…`, free at build.nvidia.com; Auto Ontology's models). The first run on a fresh machine takes ~40 min, mostly serial image pulls (~3 GB), then `make ontology-seed` waits ~45 min for the draft: about an hour and a half the first time. `make create` deletes the cluster first, so expect the pulls and the draft again on every re-run.
 
 `make create` must stay self-contained and idempotent — it's the repo's headline claim. Never make it depend on optional components. Auto Ontology is core, not optional; `make ontology-seed` is a separate step only because it talks to the API through `make ports`.
 
@@ -132,7 +132,7 @@ The fourth MCP server: clinical terms mapped onto MIMIC-IV columns, with reviewe
 Both are `kagent.dev/v1alpha2` `Agent` CRDs in the `kagent` namespace, in `deploy/kagent-resources/`.
 
 - **`medical-data-agent`** — answers through the certified ontology only: 8 `ontology` tools (all but `check_readiness`), no m3 tools, no raw-SQL tool. It writes no SQL itself; `ask_question` writes SQL grounded in the certified definitions and returns it with the answer. Ungated.
-- **`clinical-ops-agent`** — platform SRE for the clinical data plane: K8s tools, m3 (curated reads plus `execute_mimic_query`), and 5 read-only ontology tools. Its prompt: ground in the certified definitions first, reuse their SQL, and name what is new for the approver. **Approval-gated** via `requireApproval`: destructive K8s tools (`k8s_delete_resource`, `k8s_apply_manifest`, `k8s_patch_resource`) and `execute_mimic_query` (LLM-authored SQL over patient records) block until a human approves in the kagent UI.
+- **`clinical-ops-agent`** — platform SRE for the clinical data plane: K8s tools, m3 (curated reads plus `execute_mimic_query`), and 4 read-only ontology tools (`get_term`, `get_term_sql_attributes`, `get_sql_attribute`, `check_answerable`). `search_terms` is withheld on purpose: it matches term names only, and in rehearsal the agent name-searched "lactate", found nothing and fell back to `LIKE '%lactate%'`. Its prompt: ground in the certified definitions first, reuse their SQL, and name what is new for the approver. **Approval-gated** via `requireApproval`: destructive K8s tools (`k8s_delete_resource`, `k8s_apply_manifest`, `k8s_patch_resource`) and `execute_mimic_query` (LLM-authored SQL over patient records) block until a human approves in the kagent UI.
 
 The contrast between them is the governance story — keep `medical-data-agent` ungated. It is ungated because it has no tool that runs SQL it wrote; don't give it one. `ask_question` (Auto Ontology) writes SQL grounded in the certified definitions and shows it, but that SQL is still model-written and nobody reviews it before it runs. The gate fires per tool (`requireApproval` on `execute_mimic_query`), not on who wrote the SQL or what it means.
 
@@ -154,10 +154,10 @@ If you edit `requireApproval`, the Agent CRD enforces a CEL rule: **every entry 
 
 ## Eval
 
-`eval/` runs the same agent with and without the ontology: Claude Code headless (`claude -p`), same model, base prompt and turn budget; the ontology arm's prompt adds a short note that the ontology exists. So two things differ, the meaning tools plus that note — a known confound; say so whenever ontology-arm results are reported. See `eval/README.md`.
+`eval/` runs the same agent with and without the ontology: Claude Code headless (`claude -p`), same model, base prompt and turn budget; the ontology arm's prompt adds a short note (`ONTOLOGY_NOTE` in `eval/run_eval.py`): it announces the meaning tools, says their definitions were reviewed and certified, says they were built on a 100-patient sample with SQLite SQL to adapt to DuckDB, and says how `search_terms` and `check_answerable` search and to look clinical words up first (its `search_terms` example names the five certified terms). So two things differ, the meaning tools plus that note — a known confound; say so whenever ontology-arm results are reported. Don't quote a sentence count for the note; describe what it says. See `eval/README.md`.
 
 - **Rows from `m3-full` only; meaning from the ontology.** The ontology arm adds the 7 read-only meaning tools through the gateway. **Never `ask_question`** (nor `check_readiness`): it executes on the demo, and an answer must never mix datasets.
-- **Certify on the open demo only.** Auto Ontology's compile profiles real column values and sends them to NVIDIA's hosted models, which are not an approved route for credentialed data. Never point Auto Ontology at full MIMIC-IV. The eval's own agent model (Claude through the operator's Claude Code route) does see full-MIMIC query results: run the eval on full data only when that route is approved under the operator's PhysioNet DUA (confirmed for this repo's runs), otherwise run both arms on the demo. Then validate the definitions on the full data: a sample can lack codes the full data uses (the two phenylephrine itemids, 229630 and 229632, have no rows in the demo and were caught only by the full-data run).
+- **Certify on the open demo only.** Auto Ontology's compile profiles real column values and sends them to NVIDIA's hosted models, which are not an approved route for credentialed data. Never point Auto Ontology at full MIMIC-IV. In the ontology arm, `check_answerable` (the only one of the seven ontology tools that calls a model) sends the agent's own question text to NVIDIA's models; in these runs it never carried a query result, but nothing filters it, so keep query results out of it and check the transcripts. The eval's own agent model (Claude through the operator's Claude Code route) does see full-MIMIC query results: run the eval on full data only when that route is approved under the operator's PhysioNet DUA (confirmed for this repo's runs), otherwise run both arms on the demo. Then validate the definitions on the full data: a sample can lack codes the full data uses (the two phenylephrine itemids, 229630 and 229632, have no rows in the demo and were caught only by the full-data run).
 - **`eval/results/` is gitignored — never commit it.** Gold values, transcripts and scores contain credentialed rows. Only aggregates, such as accuracy per arm, belong on a slide.
 - It runs from a neutral working directory with `--strict-mcp-config`, so this file, the skills and the subagents can't leak in. Keep it that way.
 
@@ -180,7 +180,7 @@ deploy/
 helm-charts/m3/      m3 chart (Service uses appProtocol for MCP discovery)
 ontology/            clinical-definitions.yaml — the certified meaning; change it by PR
 eval/                agentic eval, with vs without the ontology (results/ gitignored)
-talk/                the deck: deck/content.py → slides.html and Google Slides
+talk/                the deck: deck/content.py → talk/build/slides.html, copied to the root slides.html
 demo/                lactate_cohort_analysis.ipynb (predates the ontology layer; describes the earlier m3-tools medical-data-agent)
 ```
 
@@ -204,7 +204,7 @@ If an ArgoCD app ever sits `Unknown/Healthy` on an old revision after a pin chan
 
 OpenAI is the default for kagent's agents (`OPENAI_API_KEY`, `gpt-4.1-mini`, wired through the kagent chart's `providers` block). An optional Anthropic ModelConfig ships in `deploy/kagent-resources/optional/` for the provider-swap demo — apply with `make claude-model`.
 
-Auto Ontology uses NVIDIA's hosted models (`NVIDIA_API_KEY` → `DEFAULT_MODELS_API_KEY`) for reasoning, embedding and rerank. That is why it only ever sees the open demo.
+Auto Ontology uses NVIDIA's hosted models (`NVIDIA_API_KEY` → `DEFAULT_MODELS_API_KEY`) for reasoning, embedding and rerank. That is why it only ever compiles the open demo. The one piece of full-data text that reaches those models is the question an eval agent writes into `check_answerable`.
 
 Claude Code connects as an **MCP client** via `.mcp.json`, not as the in-cluster reasoning model.
 
@@ -212,6 +212,7 @@ Claude Code connects as an **MCP client** via `.mcp.json`, not as the in-cluster
 
 - **`check_readiness` false negative.** In Auto Ontology 1.3.0 it reports "no database connection" whenever the connection comes from `CONNECTION_STRINGS` — the only way to add SQLite or DuckDB — even though SQL runs fine. Upstream bug. `medical-data-agent` doesn't get the tool; to check the ontology, ask a real question.
 - **`make ports` race on the first `make create`.** If it runs before `agentgateway-proxy` exists, `:4000` returns empty. Re-run `make ports`.
+- **`kagent-controller` in `CrashLoopBackOff` after a cold `make create`.** It starts before its `kagent-postgresql` image has pulled and fails its database migration until Postgres answers (about 26 min and 8 restarts in one run). It recovers on its own. `make create`'s wait loops time out quietly and still print ready, so check `make status` before `make ports`.
 
 ## Agent Substrate
 

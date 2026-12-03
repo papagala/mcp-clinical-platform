@@ -18,12 +18,17 @@ difference is the toolset:
               check_answerable)
 
 The ontology was compiled and certified on the open MIMIC-IV demo — same
-schema, 100 patients — so no credentialed row ever reaches NVIDIA's hosted
-models. ask_question is excluded: it executes on the demo database, and an
-answer must never mix datasets. Both arms therefore execute SQL only on the
+schema, 100 patients — so Auto Ontology never profiles or stores credentialed
+data. Its tool arguments are not filtered, though: check_answerable (the only
+one of the seven that calls a model) sends the question text the agent writes
+to NVIDIA's hosted models, so check transcripts for leaked result values.
+ask_question is excluded: it executes on the demo database, and an answer must
+never mix datasets. Both arms therefore execute SQL only on the
 full data; the ontology contributes meaning, not rows.
 
-Data handling: full MIMIC-IV is credentialed (PhysioNet DUA). Gold values,
+Data handling: full MIMIC-IV is credentialed (PhysioNet DUA). The agent's own
+model (Claude, through your Claude Code route) sees query results, so run on
+full data only if that route is approved under your DUA. Gold values,
 transcripts and scores go to eval/results/, which is gitignored. Nothing in
 this directory that is committed contains data.
 """
@@ -34,6 +39,7 @@ import argparse
 import concurrent.futures as cf
 import json
 import os
+import queue
 import re
 import shutil
 import statistics
@@ -184,11 +190,20 @@ def cmd_run(args: argparse.Namespace) -> None:
           f"{args.workers} in parallel")
     done = 0
     with cf.ThreadPoolExecutor(max_workers=args.workers) as pool:
-        slots = list(range(args.workers))
-        futures = {}
-        for job in jobs:
-            worker = slots[len(futures) % args.workers]
-            futures[pool.submit(run_one, *job, worker, args.max_turns, args.model)] = job
+        # A worker slot (its own DuckDB copy and MCP config) is taken when a job
+        # starts and returned when it ends, so no two live runs share one.
+        free: queue.Queue[int] = queue.Queue()
+        for w in range(args.workers):
+            free.put(w)
+
+        def run_job(question: dict, arm: str, rep: int) -> dict:
+            worker = free.get()
+            try:
+                return run_one(question, arm, rep, worker, args.max_turns, args.model)
+            finally:
+                free.put(worker)
+
+        futures = {pool.submit(run_job, *job): job for job in jobs}
         for fut in cf.as_completed(futures):
             done += 1
             r = fut.result()

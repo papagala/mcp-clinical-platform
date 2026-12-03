@@ -1,6 +1,6 @@
 ---
 name: demo
-description: Drive the live demo of the agentic AI talk from inside Claude Code — tools over MCP, the meaning trap, a grounded refusal, agents sharing certified meaning (NVIDIA Auto Ontology), and the human approval gate. Use when presenting this repo, rehearsing the talk, or when the user says "run the demo", "demo time", or "walk the beats".
+description: Drive the live demo of the agentic AI talk from inside Claude Code — tools over MCP, the meaning trap, agents sharing certified meaning (NVIDIA Auto Ontology), the human approval gate, and, only if asked, a grounded refusal. Use when presenting this repo, rehearsing the talk, or when the user says "run the demo", "demo time", or "walk the beats".
 ---
 
 # CONTEXT
@@ -38,16 +38,16 @@ Walk the beats below, **stopping after each** for the presenter to say continue.
 The tool wasn't wrong. Two things differ, the unit (admissions vs patients) and the grouping, and neither was defined until the ontology defined them.
 > Backup if race misbehaves: average blood lactate. `ontology_ask_question` ("What is the average blood lactate in mmol/L?") → 2.41 mmol/L via `blood_lactate_mmol_l`; it searches by meaning, so no name lookup is needed. A label match on `'%lactate%'` gives 356.4, because lactate dehydrogenase rides along — that number is on the opening slide; don't try to reproduce it live.
 
-**Beat 3 · Refusal.** `ontology_check_answerable` on *"What ED triage acuity (ESI) did these patients arrive with?"* The emergency department module isn't in the demo dataset, so coverage comes back low and the honest answer is "this data can't say". Read out the coverage the tool returns; don't supply a number of your own.
+**Beat 3 · Agents share meaning.** `kagent_invoke_agent` → `kagent/medical-data-agent`: *"What is the average blood lactate, in mmol/L?"* Expect ~2.41 mmol/L with `blood_lactate_mmol_l` named and the SQL shown. An agent running in the cluster ran its own tool loop and wrote no SQL of its own. It is ungated on purpose: it has no tool that runs SQL it wrote. Auto Ontology writes the SQL, grounded in the certified definitions, and shows it.
 
-**Beat 4 · Agents share meaning.** `kagent_invoke_agent` → `kagent/medical-data-agent`: *"What is the average blood lactate, in mmol/L?"* Expect ~2.41 mmol/L with `blood_lactate_mmol_l` named and the SQL shown. An agent running in the cluster ran its own tool loop and wrote no SQL of its own. It is ungated on purpose: it has no tool that runs SQL it wrote. Auto Ontology writes the SQL, grounded in the certified definitions, and shows it.
-
-**Beat 5 · The gate.** `kagent_invoke_agent` → `kagent/clinical-ops-agent`: *"Of ICU stays with a first-day lactate above 2 mmol/L, how many died in hospital?"* The curated tools can't join that, so the agent grounds first (`hyperlactatemia_day1`, `in_hospital_mortality`), names the join as the new part, and calls `execute_mimic_query` — **blocked**.
+**Beat 4 · The gate.** `kagent_invoke_agent` → `kagent/clinical-ops-agent`: *"Of ICU stays with a first-day lactate above 2 mmol/L, how many died in hospital?"* The curated tools can't join that, so the agent grounds first (`hyperlactatemia_day1`, `in_hospital_mortality`), names the join as the new part, and calls `execute_mimic_query` — **blocked**.
 - Print the approval link in full: `http://localhost:8090/agents/kagent/clinical-ops-agent/chat/<context_id>`. The `context_id` is the session id and goes in the **path** (a `?session=` query param does *not* work). Or `make approve`.
 - Optional: the presenter rejects first. The agent explains and doesn't retry; ask again to get a new parked call, then approve that one.
 - The presenter approves in the kagent UI; the answer lands in that chat. Expect **10 of 42** stays (of the 86 ICU stays with a first-day lactate, 42 were above 2 mmol/L). If the live number differs, say so plainly — that delta is what the approver is there to read.
 - Point out the orange shields in the Agent Details pane: `requireApproval` rendered by the platform itself.
 > A gated reply is a large A2A envelope and may spill to a tool-results file. Don't shell out to parse it — the `context_id` is returned up front, which is all you need for the approval link.
+
+**Refusal, slide only.** The deck shows it after the agents, from the rehearsal capture. Don't run it unless the presenter asks. If asked: `ontology_check_answerable` on *"What ED triage acuity (ESI) did these patients arrive with?"* The emergency department module isn't in the demo dataset, so it matches "patients" but nothing for triage acuity (rehearsal: coverage 0.5, about 72 s through the gateway; say it takes a minute before it runs), and the honest answer is "this data can't say". Read out the coverage and candidates the tool returns; don't supply a number of your own. Call the score a hint: it counts column mappings only, and an answerable lactate question scored 0.0.
 
 **Extra, only if asked:** ask `kagent/clinical-ops-agent` to *delete the m3 pod in the kagent namespace so the deployment reschedules it*. `k8s_get_resources` runs freely, `k8s_delete_resource` waits for approval: ungated and gated in a single turn. Don't say *"the pod is stuck"* — the agent checks, finds it healthy, and argues instead of acting.
 

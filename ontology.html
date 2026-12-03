@@ -416,8 +416,8 @@ noscript p{color:var(--gate)}
   <div class="quotes">
     <blockquote class="quote"><p>"The <em>Auto</em> in the name covers the first draft."</p>
       <cite>NVIDIA Auto Ontology README. Experts still edit and certify.</cite></blockquote>
-    <blockquote class="quote"><p>"Judge an ontology by the lift it gives agent answers over the same agent without it."</p>
-      <cite>NVIDIA Auto Ontology README. This repo's <a href="eval/README.md">eval/</a> does that.</cite></blockquote>
+    <blockquote class="quote"><p>"Judge an ontology by the lift it gives agent answers over the same agent without it: higher accuracy, with fewer tool calls and tokens."</p>
+      <cite>NVIDIA Auto Ontology README. This repo's <a href="eval/README.md">eval/</a> runs it: accuracy up on vague questions, but tool calls and tokens up too.</cite></blockquote>
   </div>
   <p class="src">Source: <a href="https://github.com/NVIDIA/auto-ontology/blob/main/README.md">NVIDIA Auto Ontology README</a> · example from <code>ontology/graph.json</code></p>
 </div></section>
@@ -576,7 +576,7 @@ noscript p{color:var(--gate)}
     </div>
   </div>
   <div class="preflight">
-    <div><h3>check_answerable</h3><p>A cheap pre-flight an agent calls first. It writes no SQL.</p></div>
+    <div><h3>check_answerable</h3><p>A pre-flight an agent calls first. It writes no SQL, but it calls NVIDIA's models: 20–30 s a call here.</p></div>
     <div class="steps3">
       <div class="step m"><span class="kind">LLM</span>Pull out the entities the question names</div>
       <div class="step m"><span class="kind">EMBED + LLM</span>Find candidate columns, definitions and terms</div>
