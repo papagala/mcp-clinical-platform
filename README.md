@@ -201,7 +201,7 @@ Clone with `-b feat/kagent-1.0` until that branch is merged: it is the only bran
 
 | Step | Time | Notes |
 |---|---|---|
-| `make create` | 6 to 22 min on the test Mac (373 s and 1348 s, two clean runs) | Refuses to start if either key is missing or still the template placeholder. It deletes any old cluster first, so the images are pulled again on every run. It ends with both agents `Ready` and all five ArgoCD apps `Synced/Healthy`, or stops and says which app is not. |
+| `make create` | 6 to 22 min on the test Mac (373 s, 1225 s and 1348 s, three clean runs) | Refuses to start if either key is missing or still the template placeholder. It deletes any old cluster first, so the images are pulled again on every run. It ends with both agents `Ready` and all five ArgoCD apps `Synced/Healthy`, or stops and says which app is not. |
 | `make ports` | seconds | Prints the Auto Ontology and ArgoCD admin passwords. If `:4000` answers empty right after a first `make create`, the gateway proxy wasn't up yet: run `make ports` again. |
 | `make ontology-seed` | about 45 min on each fresh cluster | Waits for Auto Ontology to draft 31 terms, then certifies 5 terms and 8 SQL definitions. `make create` starts from an empty cluster, so every rebuild redoes this draft and its NVIDIA model calls. Idempotent: re-running it on the same cluster is quick. |
 | `make registry-seed` | seconds | Publishes 4 servers and 2 agents. Idempotent. |
