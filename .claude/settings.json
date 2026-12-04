@@ -6,12 +6,15 @@
     "allow": [
       "mcp__mcp-clinical-platform__kagent_list_agents",
       "mcp__mcp-clinical-platform__kagent_invoke_agent",
+      "mcp__mcp-clinical-platform__kagent_list_sessions",
+      "mcp__mcp-clinical-platform__kagent_list_tasks",
+      "mcp__mcp-clinical-platform__kagent_get_session",
+      "mcp__mcp-clinical-platform__kagent_get_task",
       "mcp__mcp-clinical-platform__m3_get_database_schema",
       "mcp__mcp-clinical-platform__m3_get_table_info",
       "mcp__mcp-clinical-platform__m3_get_icu_stays",
       "mcp__mcp-clinical-platform__m3_get_lab_results",
       "mcp__mcp-clinical-platform__m3_get_race_distribution",
-      "mcp__mcp-clinical-platform__m3_execute_mimic_query",
       "mcp__mcp-clinical-platform__registry_list_servers",
       "mcp__mcp-clinical-platform__registry_list_agents",
       "mcp__mcp-clinical-platform__registry_list_skills",
@@ -23,7 +26,6 @@
       "mcp__mcp-clinical-platform__registry_get_server_readme",
       "mcp__mcp-clinical-platform__registry_registry_health",
       "mcp__mcp-clinical-platform__registry_registry_version",
-      "mcp__mcp-clinical-platform__ontology_check_readiness",
       "mcp__mcp-clinical-platform__ontology_search_terms",
       "mcp__mcp-clinical-platform__ontology_get_term",
       "mcp__mcp-clinical-platform__ontology_get_term_columns",
@@ -48,12 +50,13 @@
       "Bash(kind get clusters)"
     ],
     "ask": [
+      "Bash(kubectl get secret:*)",
+      "Bash(kubectl get secrets:*)",
       "Bash(kubectl delete:*)",
       "Bash(kubectl apply:*)",
       "Bash(kubectl patch:*)",
       "Bash(make create)",
-      "Bash(make destroy)",
-      "Bash(make substrate)"
+      "Bash(make destroy)"
     ]
   }
 }
