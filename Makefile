@@ -206,10 +206,16 @@ $(KAGENT):
 # kagent 1.0.1 + Agent Substrate 1.0.0 + their Postgres, in the order the CLI
 # owns (six Helm releases plus CA pools, database logins and signing keys).
 # The key reaches the CLI only through the environment, never argv or a file.
+# Each Helm release gets 5 min inside the CLI; on a slow network an image pull can
+# outlast that. Re-running the install picks up where it stopped, so try 3 times.
 _kagent: $(KAGENT)
 	@echo "🤖 Installing kagent $(KAGENT_VERSION) + Agent Substrate (gVisor)..."
-	@OPENAI_API_KEY="$$(printf '%s' "$$OPENAI_API_KEY" | tr -d '"')" \
-		$(KAGENT) --config deploy/kagent/install.yaml install --namespace $(NS) --timeout 30m
+	@for n in 1 2 3; do \
+		OPENAI_API_KEY="$$(printf '%s' "$$OPENAI_API_KEY" | tr -d '"')" \
+			$(KAGENT) --config deploy/kagent/install.yaml install --namespace $(NS) --timeout 30m && break; \
+		if [ $$n = 3 ]; then echo "❌ kagent install failed 3 times; see the error above"; exit 1; fi; \
+		echo "   ⚠️  attempt $$n failed (often a slow image pull outlasting Helm's 5 min); retrying..."; \
+	done
 	@kubectl wait --for=condition=available deployment -n $(NS) --all --timeout=300s >/dev/null
 	@echo "   ✅ kagent $(KAGENT_VERSION) installed"
 
@@ -254,13 +260,13 @@ _secrets:
 _deploy:
 	@echo "🚀 Deploying m3 + agentregistry + agentgateway + auto-ontology via ArgoCD..."
 	@kubectl apply -f deploy/argocd/
-	@# Wait for Synced and Healthy, and stop with a clear message if an app never gets there.
+	@# Wait (up to 30 min each) for Synced and Healthy; stop with the reason if an app never gets there.
 	@for app in agentgateway-crds agentgateway m3 agentregistry auto-ontology; do \
 		echo "   Waiting for $$app..."; \
-		for i in $$(seq 1 90); do \
+		for i in $$(seq 1 180); do \
 			STATE=$$(kubectl get application $$app -n argocd -o jsonpath='{.status.sync.status}/{.status.health.status}' 2>/dev/null); \
 			if [ "$$STATE" = "Synced/Healthy" ]; then echo "   ✅ $$app Synced/Healthy"; break; fi; \
-			if [ $$i = 90 ]; then echo "❌ $$app is $$STATE after 15 min. Why: kubectl get application $$app -n argocd -o jsonpath='{.status.conditions}'"; exit 1; fi; \
+			if [ $$i = 180 ]; then echo "❌ $$app is $$STATE after 30 min. Why: kubectl get application $$app -n argocd -o jsonpath='{.status.conditions}'"; exit 1; fi; \
 			sleep 10; \
 		done; \
 	done

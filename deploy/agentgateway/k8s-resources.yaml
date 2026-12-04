@@ -1,5 +1,6 @@
 # Kubernetes Gateway API + agentgateway resources for MCP federation
 # Deploys agentgateway proxy that federates kagent, m3, agentregistry and Auto Ontology MCP servers.
+# kagent's target is the controller's own /mcp (kagent 1.0.1: 27 tools, 20 left after the Deny below).
 ---
 # Gateway API CRDs must be installed first (done in Makefile _gateway-api target)
 apiVersion: gateway.networking.k8s.io/v1
@@ -39,8 +40,9 @@ spec:
   # them is part of the demo, so the same Deny hides them from Claude Code.
   #
   # NOTE: this policy MUST sit at spec.policies (backend level). The same block
-  # under targets[].static.policies is silently accepted but never enforced in
-  # agentgateway v1.0.1. The CEL matches the UNPREFIXED tool name.
+  # under targets[].static.policies was silently accepted but never enforced in
+  # agentgateway v1.0.1 (not re-tested on v1.8.1). The CEL matches the
+  # UNPREFIXED tool name.
   policies:
     mcp:
       authorization:
@@ -56,7 +58,8 @@ spec:
     # No protocol-level session: the gateway stops minting Mcp-Session-Id and
     # every POST stands alone, so any replica can answer any request. This is
     # the deployment-level half of "stateless" — it does NOT change the
-    # negotiated spec revision, which rmcp 0.16 caps at 2025-06-18 in v1.0.1.
+    # negotiated spec revision: v1.8.1 answers initialize with 2025-06-18 and
+    # does not implement 2026-07-28's server/discover.
     #
     # Trade-off: Stateless disables the GET/DELETE endpoints, so there is no
     # downstream SSE stream for server-initiated messages. Nothing here needs
