@@ -150,7 +150,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   Two keys go in <code>.env</code>: <code>OPENAI_API_KEY</code> (kagent's agents) and
   <code>NVIDIA_API_KEY</code> (<code>nvapi-…</code>, free at build.nvidia.com; Auto Ontology's
   models). <code>make create</code> refuses to start if either is missing or still the template
-  placeholder. A clean run took 22 minutes on the test Mac, most of it image downloads.</p>
+  placeholder. A clean run took 6 to 22 minutes on the test Mac, most of it image downloads.</p>
 
 <pre>brew install kind kubectl helm uv jq
 git clone -b feat/kagent-1.0 https://github.com/papagala/mcp-clinical-platform.git
@@ -462,7 +462,9 @@ claude mcp list   <span class="c"># want: ✔ Connected</span></pre>
       <h4 style="margin-top:0">Gateway CRDs rejected by Kubernetes 1.37</h4>
       <p>agentgateway v1.0.1's CRDs failed with "estimated rule cost exceeds budget by factor of
       32.2x" on the 1.37 node kagent 1.0 needs, so the federation never came up.</p>
-      <p><strong>Fix:</strong> agentgateway v1.8.1; same resource shape.</p>
+      <p><strong>Fix:</strong> agentgateway v1.8.1; same resource shape. It then cut every agent call
+      off at 10 seconds (<code>upstream call timeout</code>), so the backend sets
+      <code>requestTimeout: 15m</code>.</p>
     </div>
     <div class="card">
       <h4 style="margin-top:0">The agent self-censored</h4>

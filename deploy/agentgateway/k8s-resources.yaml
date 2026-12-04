@@ -44,6 +44,12 @@ spec:
   # agentgateway v1.0.1 (not re-tested on v1.8.1). The CEL matches the
   # UNPREFIXED tool name.
   policies:
+    # agentgateway v1.8.1 cuts an upstream MCP call off after 10 s
+    # ("upstream call timeout"). One agent turn through kagent_invoke_agent,
+    # or one check_answerable / ask_question on the ontology, takes longer:
+    # often 15-60 s, minutes when NVIDIA's models are queued.
+    http:
+      requestTimeout: 15m
     mcp:
       authorization:
         action: Deny

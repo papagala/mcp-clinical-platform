@@ -201,12 +201,12 @@ Clone with `-b feat/kagent-1.0` until that branch is merged: it is the only bran
 
 | Step | Time | Notes |
 |---|---|---|
-| `make create` | 22 min on the test Mac (1348 s, measured) | Refuses to start if either key is missing or still the template placeholder. It deletes any old cluster first, so the images are pulled again on every run. It ends with both agents `Ready` and all five ArgoCD apps `Synced/Healthy`, or stops and says which app is not. |
+| `make create` | 6 to 22 min on the test Mac (373 s and 1348 s, two clean runs) | Refuses to start if either key is missing or still the template placeholder. It deletes any old cluster first, so the images are pulled again on every run. It ends with both agents `Ready` and all five ArgoCD apps `Synced/Healthy`, or stops and says which app is not. |
 | `make ports` | seconds | Prints the Auto Ontology and ArgoCD admin passwords. If `:4000` answers empty right after a first `make create`, the gateway proxy wasn't up yet: run `make ports` again. |
 | `make ontology-seed` | about 45 min on each fresh cluster | Waits for Auto Ontology to draft 31 terms, then certifies 5 terms and 8 SQL definitions. `make create` starts from an empty cluster, so every rebuild redoes this draft and its NVIDIA model calls. Idempotent: re-running it on the same cluster is quick. |
 | `make registry-seed` | seconds | Publishes 4 servers and 2 agents. Idempotent. |
 
-So the first time, budget a little over an hour from `make create` to a working demo (22 min for `make create` here, then about 45 min for `make ontology-seed`).
+So the first time, budget a little over an hour from `make create` to a working demo (6 to 22 min for `make create` here, then about 45 min for `make ontology-seed`).
 
 > **ArgoCD deploys from GitHub, not from your working copy.** The `m3` and `auto-ontology` Applications track the `feat/kagent-1.0` branch of `papagala/mcp-clinical-platform` (they switch to `HEAD` on merge). To change what they deploy, fork the repo and point `repoURL` at your fork. kagent itself ([`deploy/kagent/`](deploy/kagent/)), the gateway resources, the agents and `clinical-definitions.yaml` are applied from your local files.
 
@@ -522,6 +522,7 @@ End to end, Claude Code gets `2025-06-18`, the gateway's revision. kagent 1.0.1 
 | An agent never gets `Ready` | Its snapshot can't be built in gVisor. On this Mac the cause was the missing `cpuset`: the worker log said `mandatory cgroup controller "cpuset" is missing` | `make substrate-status`, then `kubectl logs -n kagent deploy/kagent-default` |
 | Agents stopped answering after the podman machine or the Kind node restarted | The node's proxy ARP setting, which gVisor networking needs, doesn't survive a restart | `make create`, or re-run the two `sysctl` lines in the Makefile's `_cluster` |
 | `make create` stops: "`<app>` is ... after 30 min" | An ArgoCD app never reached `Synced/Healthy` | Run the `kubectl` command it prints to read why |
+| `kagent_invoke_agent` or an `ontology_*` call fails with "failed to send message" after about 10 s | agentgateway v1.8.1 cuts upstream MCP calls at 10 s unless the backend sets a longer `requestTimeout` | Keep `spec.policies.http.requestTimeout: 15m` in [`deploy/agentgateway/k8s-resources.yaml`](deploy/agentgateway/k8s-resources.yaml) |
 | m3 or ontology tool calls return nothing | A stateful server behind the stateless gateway | Check all three stateless settings above |
 | `check_readiness` says "no database connection" | Upstream, Auto Ontology 1.3.0: connections from `CONNECTION_STRINGS` (the only way to add SQLite or DuckDB) don't count, though SQL runs fine | Ignore it. `medical-data-agent` doesn't get this tool. |
 | `LIKE '%Administered%'` is blocked | m3's validator rejects any SQL containing `ADMIN`, `KEY`, `AUTH` or `USER` | Not the governance gate. Don't improvise such a query live. |
@@ -543,7 +544,7 @@ End to end, Claude Code gets `2025-06-18`, the gateway's revision. kagent 1.0.1 
 | kagent | 1.0.1, via its pinned CLI (sha256-checked) | The latest release. Every agent runs on Agent Substrate; the approval card in the UI blocks *and* approves. |
 | Agent Substrate | 1.0.0 (`ateworker-gvisor`) | Installed by `kagent install`; required by kagent 1.0 |
 | Kubernetes (Kind node) | 1.37.0, kind v0.33.0 | Substrate needs PodCertificateRequest and ClusterTrustBundle, GA in 1.37 |
-| agentgateway | v1.8.1 | v1.0.1's CRDs are rejected by Kubernetes 1.37 (CEL cost budget). The `AgentgatewayBackend`/`HTTPRoute` shape is unchanged; federation, the Deny and the gate were verified end to end on v1.8.1. |
+| agentgateway | v1.8.1 | v1.0.1's CRDs are rejected by Kubernetes 1.37 (CEL cost budget). The `AgentgatewayBackend`/`HTTPRoute` shape is unchanged; federation, the Deny and the gate were verified end to end on v1.8.1. Its default 10 s upstream timeout is raised to 15 min on the backend. |
 | agentregistry | 0.3.3 | Verify federation end to end before bumping |
 | NVIDIA Auto Ontology | 1.3.0, from NGC | The git chart's migration revision runs ahead of the 1.3.0 images |
 | m3 | 0.0.3 image (`oswaldodocker/m3-mimic-demo`) | Demo SQLite baked in |
