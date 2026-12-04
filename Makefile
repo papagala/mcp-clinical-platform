@@ -66,7 +66,7 @@ approve:
 	@mcp() { curl -s -m 20 $(KAGENT_MCP) -H 'Content-Type: application/json' \
 		-H 'Accept: application/json, text/event-stream' \
 		-d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$$1\",\"arguments\":$$2}}" \
-		| sed -n 's/^data: //p; /^{/p' | jq -c '.result.structuredContent // empty' 2>/dev/null; }; \
+		| sed 's/^data: //' | grep '^{' | jq -c '.result.structuredContent // empty' 2>/dev/null; }; \
 	SIDS=$$(mcp list_sessions '{"agent":{"namespace":"$(NS)","name":"clinical-ops-agent"},"all_states":true}' \
 		| jq -r '.sessions | sort_by(.created_at) | reverse | .[:5][] | .id' 2>/dev/null); \
 	if [ -z "$$SIDS" ]; then \
@@ -254,11 +254,13 @@ _secrets:
 _deploy:
 	@echo "🚀 Deploying m3 + agentregistry + agentgateway + auto-ontology via ArgoCD..."
 	@kubectl apply -f deploy/argocd/
+	@# Wait for Synced and Healthy, and stop with a clear message if an app never gets there.
 	@for app in agentgateway-crds agentgateway m3 agentregistry auto-ontology; do \
 		echo "   Waiting for $$app..."; \
-		for i in $$(seq 1 60); do \
-			HEALTH=$$(kubectl get application $$app -n argocd -o jsonpath='{.status.health.status}' 2>/dev/null); \
-			if [ "$$HEALTH" = "Healthy" ]; then echo "   ✅ $$app healthy"; break; fi; \
+		for i in $$(seq 1 90); do \
+			STATE=$$(kubectl get application $$app -n argocd -o jsonpath='{.status.sync.status}/{.status.health.status}' 2>/dev/null); \
+			if [ "$$STATE" = "Synced/Healthy" ]; then echo "   ✅ $$app Synced/Healthy"; break; fi; \
+			if [ $$i = 90 ]; then echo "❌ $$app is $$STATE after 15 min. Why: kubectl get application $$app -n argocd -o jsonpath='{.status.conditions}'"; exit 1; fi; \
 			sleep 10; \
 		done; \
 	done
@@ -266,9 +268,10 @@ _deploy:
 _agentgateway:
 	@echo "🌐 Deploying agentgateway Gateway + MCP federation..."
 	@kubectl apply -f deploy/agentgateway/k8s-resources.yaml
-	@for i in $$(seq 1 30); do \
+	@for i in $$(seq 1 60); do \
 		READY=$$(kubectl get deployment agentgateway-proxy -n $(GWNS) -o jsonpath='{.status.readyReplicas}' 2>/dev/null); \
 		if [ "$$READY" = "1" ]; then echo "   ✅ agentgateway-proxy running"; break; fi; \
+		if [ $$i = 60 ]; then echo "❌ agentgateway-proxy not ready after 5 min (kubectl get pods -n $(GWNS))"; exit 1; fi; \
 		sleep 5; \
 	done
 
