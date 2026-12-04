@@ -298,8 +298,8 @@ claude                   # open Claude Code here, in the repo folder</pre><butto
       <h3>Open the local addresses</h3>
       <p>Forwards the gateway to <code>localhost:4000/mcp</code> and the web consoles listed
       below. It prints the Auto Ontology and ArgoCD logins.</p>
-      <p class="sub">Run it again whenever you restart your laptop, or if the gateway answers
-      with nothing.</p>
+      <p class="sub">Run it again if the gateway answers with nothing. After a laptop restart
+      the cluster itself has to be started again first: see "After a restart" in the README.</p>
     </div>
     <div class="move">
       <div class="n">MAKE ONTOLOGY-SEED</div>
@@ -669,7 +669,9 @@ Save it to ~/.claude/agents/ so I can use it in any project.</pre><button class=
   reached another way, the gate means nothing, so here the gateway denies
   <code>execute_mimic_query</code> to every direct caller
   (<code>deploy/agentgateway/k8s-resources.yaml</code>). Inside the cluster, a NetworkPolicy would
-  be the next layer; this repo doesn't have one yet. And give each agent its own identity: here
+  be the next layer; this repo doesn't have one for m3 yet. Keep the ungated tools narrow too:
+  here clinical-ops-agent's free Kubernetes reads run with full cluster rights and can read
+  Secrets, a gap this repo hasn't closed yet. And give each agent its own identity: here
   the agents use their own read-only account in Auto Ontology, never a borrowed human login.</p>
 
   <h3 style="margin-top:34px">4 · Write down what your words mean</h3>

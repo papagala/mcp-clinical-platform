@@ -20,7 +20,8 @@
 # Example requests (kagent 1.0 has no per-agent skills list, so they live here):
 #   "Is the m3 clinical service healthy? Show me its pods and recent events."
 #   "Delete the m3 pod so the deployment reschedules it."           (gated)
-#   "Scale the m3 deployment to 2 replicas."                        (gated)
+#   "Scale the m3 deployment to 2 replicas."                        (gated; ArgoCD
+#      selfHeal puts m3 back to 1 replica within seconds, see CLAUDE.md)
 #   "What is the race distribution across hospital admissions?"
 #   "Run a custom SQL query to count admissions by insurance type." (gated)
 apiVersion: api.kagent.dev/v1alpha3

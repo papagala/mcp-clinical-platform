@@ -158,7 +158,7 @@ cd mcp-clinical-platform
 cp .env.template .env  <span class="c"># fill in OPENAI_API_KEY and NVIDIA_API_KEY</span>
 
 make create         <span class="c"># cluster + kagent/Substrate + ArgoCD + m3 + gateway + registry + Auto Ontology</span>
-make ports          <span class="c"># port-forwards; run before anything else</span>
+make ports          <span class="c"># port-forwards; run after make create, before anything else</span>
 make ontology-seed  <span class="c"># draft → certify the ontology, give agents their identity</span>
 make registry-seed  <span class="c"># publish this platform into its own catalogue</span></pre>
 
