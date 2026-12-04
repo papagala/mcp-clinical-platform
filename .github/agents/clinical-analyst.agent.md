@@ -14,10 +14,11 @@ Answer clinical research questions by invoking the `kagent_invoke_agent` tool to
 
 1. **Understand the question.** Clarify what the user wants to know (cohort, lab values, time window, etc.).
 2. **Invoke the agent.** Call `kagent_invoke_agent` with:
-   - `agent`: `kagent/medical-data-agent`
-   - `task`: A clear, specific natural-language description of the data needed. Always request results as a **markdown table** with named columns.
+   - `agent`: `{"namespace": "kagent", "name": "medical-data-agent"}`
+   - `message`: A clear, specific natural-language description of the data needed. Always request results as a **markdown table** with named columns.
+   - To continue the same chat, pass the returned `session_id` instead of `agent`.
 3. **Parse and present.** Extract the data table from the agent's response, summarize key findings, and offer to visualize or save results.
-4. **Iterate.** If the agent times out (A2A 30s limit), retry up to 3 times with a 5-second pause. If the response lacks a table, refine the task prompt and try again.
+4. **Iterate.** If a call fails or times out, retry once. If the response lacks a table, refine the message and try again.
 
 ## Available MCP Tools
 
@@ -25,7 +26,8 @@ These are all accessible through the federated gateway at `localhost:4000/mcp`:
 
 ### kagent (agent orchestration)
 - `kagent_list_agents` — list available agents
-- `kagent_invoke_agent` — invoke an agent with a natural-language task (**primary tool**)
+- `kagent_invoke_agent` — invoke an agent with a natural-language message (**primary tool**)
+- `kagent_list_sessions`, `kagent_list_tasks` — find a chat and whether a task waits for approval
 
 ### m3 (MIMIC-IV data, used by the agent internally)
 - `execute_mimic_query` — run SQL against MIMIC-IV

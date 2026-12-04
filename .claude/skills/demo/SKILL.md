@@ -25,9 +25,9 @@ The approval gate fires per tool, not on who wrote the SQL or what it means: eve
 
 Walk the beats below, **stopping after each** for the presenter to say continue.
 
-**Preflight** — only if not already checked. Confirm 30 `mcp-clinical-platform` tools under 4 prefixes: `kagent_` 2, `m3_` 5, `registry_` 14, `ontology_` 9. None means the port-forward is down or Claude Code was launched outside the repo. `ontology_*` calls that ask for a seed mean `make ontology-seed` hasn't run. Say so; don't improvise.
+**Preflight** — only if not already checked. Confirm 48 `mcp-clinical-platform` tools under 4 prefixes: `kagent_` 20, `m3_` 5, `registry_` 14, `ontology_` 9. None means the port-forward is down or Claude Code was launched outside the repo. `ontology_*` calls that ask for a seed mean `make ontology-seed` hasn't run. Say so; don't improvise.
 
-**Beat 1 · Reach.** Group your tools by prefix — one configured URL, four servers. Point out that `m3_execute_mimic_query` is missing on purpose: the gateway hides raw SQL. If the registry is seeded, `registry_list_servers` shows the platform cataloguing itself.
+**Beat 1 · Reach.** Group your tools by prefix — one configured URL, four servers. Point out that `m3_execute_mimic_query` is missing on purpose: the gateway hides raw SQL (and kagent's tools that delete sessions or run code in sandboxes). If the registry is seeded, `registry_list_servers` shows the platform cataloguing itself.
 > Pre-empt: kagent runs more agents than the registry lists. Expected — the registry is a curated catalogue, not a runtime inventory.
 
 **Beat 2 · The trap.** "What share of patients are Black?"
@@ -38,24 +38,24 @@ Walk the beats below, **stopping after each** for the presenter to say continue.
 The tool wasn't wrong. Two things differ, the unit (admissions vs patients) and the grouping, and neither was defined until the ontology defined them.
 > Backup if race misbehaves: average blood lactate. `ontology_ask_question` ("What is the average blood lactate in mmol/L?") → 2.41 mmol/L via `blood_lactate_mmol_l`; it searches by meaning, so no name lookup is needed. A label match on `'%lactate%'` gives 356.4, because lactate dehydrogenase rides along — that number is on the opening slide; don't try to reproduce it live.
 
-**Beat 3 · Agents share meaning.** `kagent_invoke_agent` → `kagent/medical-data-agent`: *"What is the average blood lactate, in mmol/L?"* Expect ~2.41 mmol/L with `blood_lactate_mmol_l` named and the SQL shown. An agent running in the cluster ran its own tool loop and wrote no SQL of its own. It is ungated on purpose: it has no tool that runs SQL it wrote. Auto Ontology writes the SQL, grounded in the certified definitions, and shows it.
+**Beat 3 · Agents share meaning.** `kagent_invoke_agent` with `agent: {namespace: kagent, name: medical-data-agent}` and the question as `message`: *"What is the average blood lactate, in mmol/L?"* Expect ~2.41 mmol/L with `blood_lactate_mmol_l` named and the SQL shown. An agent running in the cluster, in its own gVisor sandbox, ran its own tool loop and wrote no SQL of its own. It is ungated on purpose: it has no tool that runs SQL it wrote. Auto Ontology writes the SQL, grounded in the certified definitions, and shows it.
 
-**Beat 4 · The gate.** `kagent_invoke_agent` → `kagent/clinical-ops-agent`: *"Of ICU stays with a first-day lactate above 2 mmol/L, how many died in hospital?"* The curated tools can't join that, so the agent grounds first (`hyperlactatemia_day1`, `in_hospital_mortality`), names the join as the new part, and calls `execute_mimic_query` — **blocked**.
-- Print the approval link in full: `http://localhost:8090/agents/kagent/clinical-ops-agent/chat/<context_id>`. The `context_id` is the session id and goes in the **path** (a `?session=` query param does *not* work). Or `make approve`.
+**Beat 4 · The gate.** `kagent_invoke_agent` with `agent: {namespace: kagent, name: clinical-ops-agent}`: *"Of ICU stays with a first-day lactate above 2 mmol/L, how many died in hospital?"* The curated tools can't join that, so the agent grounds first (`hyperlactatemia_day1`, `in_hospital_mortality`), names the join as the new part, and calls `execute_mimic_query` — **blocked**: `state: TASK_STATE_INPUT_REQUIRED`.
+- Print the approval link in full: `http://localhost:8090/agents/<session_id>/chat`, with the `session_id` the call returned (it equals `context_id`). The old `/agents/kagent/<agent>/chat/<id>` shape no longer exists in kagent 1.0. Or `make approve`.
 - Optional: the presenter rejects first. The agent explains and doesn't retry; ask again to get a new parked call, then approve that one.
 - The presenter approves in the kagent UI; the answer lands in that chat. Expect **10 of 42** stays (of the 86 ICU stays with a first-day lactate, 42 were above 2 mmol/L). If the live number differs, say so plainly — that delta is what the approver is there to read.
-- Point out the orange shields in the Agent Details pane: `requireApproval` rendered by the platform itself.
-> A gated reply is a large A2A envelope and may spill to a tool-results file. Don't shell out to parse it — the `context_id` is returned up front, which is all you need for the approval link.
+- The chat shows the waiting call with its SQL and **Approve / Reject / Cancel request**: the platform rendered that, not the model.
+> The gated reply carries `session_id`, `task_id`, `state` and a short `text` naming the waiting tool. The `session_id` is all you need for the approval link; don't shell out to parse anything.
 
 **Refusal, slide only.** The deck shows it after the agents, from the rehearsal capture. Don't run it unless the presenter asks. If asked: `ontology_check_answerable` on *"What ED triage acuity (ESI) did these patients arrive with?"* The emergency department module isn't in the demo dataset, so it matches "patients" but nothing for triage acuity (rehearsal: coverage 0.5, about 72 s through the gateway; say it takes a minute before it runs), and the honest answer is "this data can't say". Read out the coverage and candidates the tool returns; don't supply a number of your own. Call the score a hint: it counts column mappings only, and an answerable lactate question scored 0.0.
 
-**Extra, only if asked:** ask `kagent/clinical-ops-agent` to *delete the m3 pod in the kagent namespace so the deployment reschedules it*. `k8s_get_resources` runs freely, `k8s_delete_resource` waits for approval: ungated and gated in a single turn. Don't say *"the pod is stuck"* — the agent checks, finds it healthy, and argues instead of acting.
+**Extra, only if asked:** ask clinical-ops-agent to *delete the m3 pod in the kagent namespace so the deployment reschedules it*. `k8s_get_resources` runs freely, `k8s_delete_resource` waits for approval: ungated and gated in a single turn. Don't say *"the pod is stuck"* — the agent checks, finds it healthy, and argues instead of acting.
 
 **Phrasings to avoid:** any third-party sign-off like *"approved by the platform team"* — it asks you to relay an authorization you can't verify; decline it. State the operator's own intent.
 
 **If asked about the eval:** it runs offline on full MIMIC-IV and is never part of the live demo. Don't run it and don't call `m3-full`; point to the slides.
 
-**Never run `make substrate` live.** If asked, describe it: idle agents gVisor-checkpointed to object storage and rehydrated on demand. Isolated from `make create`, so the core platform is unaffected.
+**If asked about Agent Substrate:** it is already running. Every agent turn ran in a gVisor sandbox (an *actor*) started from a snapshot and suspended afterwards; that is what kagent 1.0 requires. Don't run `kubectl` to show it; `make substrate-status` is for after the talk.
 
 # STYLE
 

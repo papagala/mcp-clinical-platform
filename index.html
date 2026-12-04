@@ -182,7 +182,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     <div class="move">
       <div class="n">01 — REACH</div>
       <h3>One address, four servers</h3>
-      <p>Claude Code connects to one URL and gets 30 tools from four servers, each built by a
+      <p>Claude Code connects to one URL and gets 48 tools from four servers, each built by a
       different team: agents (kagent), clinical data (m3), a catalogue (agentregistry) and
       clinical meaning (NVIDIA Auto Ontology).</p>
       <p class="sub">That's what a shared protocol buys you: tools owned by different teams, on
@@ -254,10 +254,15 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   <p class="narrow">Everything runs on your laptop: a small Kubernetes cluster that ArgoCD fills
   from this repository. You need:</p>
   <ul class="list narrow">
-    <li><strong>kind, kubectl, helm, uv and jq</strong>, plus Docker or Podman. We verified on
-    Podman with an 8 CPU / 14 GiB virtual machine
+    <li><strong>kind (v0.33.0 or newer), kubectl, helm, uv and jq</strong>, plus Docker or Podman.
+    We verified on rootless Podman with an 8 CPU / 14 GiB virtual machine
     (<code>podman machine init --cpus 8 --memory 14336</code>; Podman's default is too small).
     The README has the Docker Desktop and Linux equivalents.</li>
+    <li><strong>Rootless Podman only, once:</strong> let containers use the <code>cpuset</code>
+    cgroup controller, which gVisor (the sandbox every agent runs in) needs. <code>make create</code>
+    checks it and prints this fix if it's missing:
+    <code>podman machine ssh "sudo sed -i 's/^Delegate=.*/Delegate=memory pids cpu cpuset io/' /etc/systemd/system/user@.service.d/delegate.conf"</code>,
+    then <code>podman machine stop &amp;&amp; podman machine start</code>.</li>
     <li><strong>Claude Code</strong>, which drives the whole demo. It needs a paid Claude plan or
     API credits. Any MCP client can use the same address instead: VS Code with Copilot reads
     <code>.vscode/mcp.json</code>, and the agent console at <code>localhost:8090</code> can run
@@ -269,7 +274,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
     missing or still the template placeholder.</li>
   </ul>
 
-  <div class="cp"><pre>git clone -b feat/auto-ontology https://github.com/papagala/mcp-clinical-platform.git
+  <div class="cp"><pre>git clone -b feat/kagent-1.0 https://github.com/papagala/mcp-clinical-platform.git
 cd mcp-clinical-platform
 cp .env.template .env    # then paste in both keys
 make create              # the cluster and everything on it
@@ -281,10 +286,11 @@ claude                   # open Claude Code here, in the repo folder</pre><butto
     <div class="move">
       <div class="n">MAKE CREATE</div>
       <h3>Build the platform</h3>
-      <p>Creates a Kind cluster, installs ArgoCD, and ArgoCD deploys the rest from this repo:
-      kagent, m3, agentgateway, agentregistry and NVIDIA Auto Ontology.</p>
-      <p class="sub">The first run on a fresh machine took about 40 minutes, mostly about 3 GB of
-      images downloading one after another. It deletes the old cluster first, so expect the
+      <p>Creates a Kind cluster, installs kagent 1.0 with its own command-line tool (it runs
+      every agent in a gVisor sandbox, so it needs a few steps a plain chart can't do), installs
+      ArgoCD, and ArgoCD deploys the rest from this repo: m3, agentgateway, agentregistry and
+      NVIDIA Auto Ontology.</p>
+      <p class="sub">On the test Mac a clean run took 22 minutes, most of it downloading images; how long yours takes depends mostly on your network. It deletes the old cluster first, so expect the
       downloads again on every run.</p>
     </div>
     <div class="move">
@@ -379,7 +385,7 @@ claude                   # open Claude Code here, in the repo folder</pre><butto
     <p>One URL. Behind it, the gateway merges four MCP servers and puts the server's name in
     front of each tool.</p>
     <div class="cp"><pre>List the tools you have from mcp-clinical-platform, grouped by the server they come from.</pre><button class="cpbtn">Copy</button></div>
-    <p class="watch"><b>Watch for:</b> 30 tools from 4 servers: kagent 2, m3 5, registry 14,
+    <p class="watch"><b>Watch for:</b> 48 tools from 4 servers: kagent 20, m3 5, registry 14,
     ontology 9. m3 really has six. The sixth, <code>execute_mimic_query</code> (raw SQL over
     patient records), is missing on purpose: the gateway's Deny policy hides it from the list and
     refuses calls to it.</p>
@@ -445,7 +451,7 @@ claude                   # open Claude Code here, in the repo folder</pre><butto
     <h3>Hand the question to an agent</h3>
     <p>medical-data-agent runs on its own model and calls the ontology as its own read-only
     account, never a borrowed human login.</p>
-    <div class="cp"><pre>Ask kagent/medical-data-agent: what is the average blood lactate in this dataset, in mmol/L? Include the definition and the SQL behind the answer.</pre><button class="cpbtn">Copy</button></div>
+    <div class="cp"><pre>Ask medical-data-agent (namespace kagent): what is the average blood lactate in this dataset, in mmol/L? Include the definition and the SQL behind the answer.</pre><button class="cpbtn">Copy</button></div>
     <p class="watch"><b>Watch for:</b> about <strong>2.41 mmol/L</strong>, from the certified
     definition <code>blood_lactate_mmol_l</code> (lab itemids 50813, 52442, 53154). Search lab
     names for "lactate" instead and lactate dehydrogenase (LDH, measured in IU/L) comes along
@@ -463,24 +469,23 @@ claude                   # open Claude Code here, in the repo folder</pre><butto
     <p>No ready-made tool joins these two facts. clinical-ops-agent can write its own SQL, and
     before it does, it reads the certified definitions and reuses their SQL. Then the platform
     stops it.</p>
-    <div class="cp"><pre>Ask kagent/clinical-ops-agent: of ICU stays with a first-day lactate above 2 mmol/L, how many died in hospital?</pre><button class="cpbtn">Copy</button></div>
+    <div class="cp"><pre>Ask clinical-ops-agent (namespace kagent): of ICU stays with a first-day lactate above 2 mmol/L, how many died in hospital?</pre><button class="cpbtn">Copy</button></div>
     <p class="watch"><b>Watch for:</b> the reads run freely (the definitions
     <code>hyperlactatemia_day1</code> and <code>in_hospital_mortality</code>, the schema), then it
     names the join as the new part, and <code>execute_mimic_query</code> <strong>stops</strong>. Nothing runs.
     Claude Code gets back a task waiting for input, and prints a link to the chat where it's
     parked:</p>
-    <pre style="margin-top:12px">http://localhost:8090/agents/kagent/clinical-ops-agent/chat/&lt;context_id&gt;</pre>
-    <p style="font-size:14.5px">The <code>context_id</code> Claude Code gets back is the chat
-    session's id, and it goes in the path (a <code>?session=</code> parameter opens an empty
-    pane). Or run <code>make approve</code>, which opens the most recent clinical-ops-agent
-    session if it is the one waiting.</p>
+    <pre style="margin-top:12px">http://localhost:8090/agents/&lt;session_id&gt;/chat</pre>
+    <p style="font-size:14.5px">The <code>session_id</code> Claude Code gets back is the chat
+    session's id, and it goes in the path. Or run <code>make approve</code>, which finds the
+    waiting call in the last five clinical-ops-agent sessions and opens it.</p>
     <p style="font-size:14.5px">Approve it there and the answer lands in that chat: of 86 ICU stays
     with a first-day lactate, 42 had one above 2 mmol/L, and <strong>10 of those 42 died in
     hospital</strong>. If your number differs, that difference is exactly what the approver is
     there to read. (Try rejecting one first: the agent explains, and doesn't retry. Ask again to
-    get a new paused call, then approve that one.) The agent's
-    details pane marks its gated tools with orange shields: <code>requireApproval</code>, drawn by
-    the platform itself.</p>
+    get a new paused call, then approve that one.) The chat shows the waiting call with its SQL
+    and three buttons, <strong>Approve / Reject / Cancel request</strong>, drawn by the platform
+    itself.</p>
 
     <div class="note warn" style="margin-top:16px">
       <span class="lab">Why this one stopped</span>
@@ -645,15 +650,13 @@ Save it to ~/.claude/agents/ so I can use it in any project.</pre><button class=
   <code>kubectl delete</code>, <code>apply</code> or <code>patch</code>. An agent that runs
   without you needs the gate in the platform. In kagent it's one list:</p>
   <pre>tools:
-  - type: McpServer
-    mcpServer:
-      name: m3
-      kind: Service
-      toolNames:
-        - get_database_schema
-        - execute_mimic_query
-      requireApproval:
-        - execute_mimic_query   # must also appear in toolNames</pre>
+  - mcp:                        # read tools: run freely
+      server: {kind: RemoteMCPServer, name: m3}
+      tools: [get_database_schema]
+  - mcp:                        # same server again: these wait for a person
+      server: {kind: RemoteMCPServer, name: m3}
+      tools: [execute_mimic_query]
+      requireApproval: true</pre>
   <p class="narrow" style="font-size:14.5px">Then close the back door. If the same tool can be
   reached another way, the gate means nothing, so here the gateway denies
   <code>execute_mimic_query</code> to every direct caller

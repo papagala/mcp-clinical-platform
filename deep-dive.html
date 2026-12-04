@@ -132,7 +132,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
       <li><a href="#claude">Connecting Claude Code</a></li>
       <li><a href="#layers">Architecture — three layers</a></li>
       <li><a href="#gate">The approval gate, in detail</a></li>
-      <li><a href="#substrate">Agent Substrate — why it's not in the demo</a></li>
+      <li><a href="#substrate">Agent Substrate — where each agent turn runs</a></li>
       <li><a href="#notes">Field notes — what broke</a></li>
       <li><a href="#glossary">Glossary</a></li>
     </ol>
@@ -143,25 +143,26 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
 <section id="setup"><div class="wrap">
   <p class="eyebrow">1</p>
   <h2>Setup</h2>
-  <p class="narrow">Prerequisites: <a href="https://kind.sigs.k8s.io/" target="_blank" rel="noopener">kind</a>,
-  kubectl, helm, uv and jq, plus Docker or Podman (verified on Podman with an 8 CPU / 14 GiB VM).
+  <p class="narrow">Prerequisites: <a href="https://kind.sigs.k8s.io/" target="_blank" rel="noopener">kind</a>
+  v0.33.0 or newer (kagent 1.0 needs Kubernetes 1.37), kubectl, helm, uv and jq, plus Docker or
+  Podman (verified on rootless Podman with an 8 CPU / 14 GiB VM; rootless Podman also needs the
+  <code>cpuset</code> step in the <a href="README.md#prerequisites">README</a>).
   Two keys go in <code>.env</code>: <code>OPENAI_API_KEY</code> (kagent's agents) and
   <code>NVIDIA_API_KEY</code> (<code>nvapi-…</code>, free at build.nvidia.com; Auto Ontology's
   models). <code>make create</code> refuses to start if either is missing or still the template
-  placeholder. About 40 minutes on a fresh machine, mostly about 3 GB of images pulled one after
-  another.</p>
+  placeholder. A clean run took 22 minutes on the test Mac, most of it image downloads.</p>
 
 <pre>brew install kind kubectl helm uv jq
-git clone -b feat/auto-ontology https://github.com/papagala/mcp-clinical-platform.git
+git clone -b feat/kagent-1.0 https://github.com/papagala/mcp-clinical-platform.git
 cd mcp-clinical-platform
 cp .env.template .env  <span class="c"># fill in OPENAI_API_KEY and NVIDIA_API_KEY</span>
 
-make create         <span class="c"># cluster + ArgoCD + kagent + m3 + gateway + registry + Auto Ontology</span>
+make create         <span class="c"># cluster + kagent/Substrate + ArgoCD + m3 + gateway + registry + Auto Ontology</span>
 make ports          <span class="c"># port-forwards; run before anything else</span>
 make ontology-seed  <span class="c"># draft → certify the ontology, give agents their identity</span>
 make registry-seed  <span class="c"># publish this platform into its own catalogue</span></pre>
 
-  <p>The <code>-b feat/auto-ontology</code> is needed until that branch is merged. The
+  <p>The <code>-b feat/kagent-1.0</code> is needed until that branch is merged. The
   <a href="README.md#quickstart">README Quickstart</a>
   has timings and notes for each step.</p>
 
@@ -279,22 +280,24 @@ claude mcp list   <span class="c"># want: ✔ Connected</span></pre>
       asking the model nicely. <a href="#gate">Detail below.</a></p>
     </div>
     <div class="card">
-      <h4 style="color:var(--dim)">Layer 4 · Runtime — <em>not used</em></h4>
-      <p>Agent Substrate checkpoints idle agents to object storage via gVisor for scale-to-zero.
-      <a href="#substrate">Excluded from this demo</a> — gVisor actors don't start on Kind/macOS.</p>
+      <h4 style="color:var(--accent)">Layer 4 · Runtime</h4>
+      <p><strong>Where does each turn run?</strong></p>
+      <p>In kagent 1.0, in Agent Substrate: a gVisor sandbox (an <em>actor</em>) started from a
+      snapshot of the agent for each chat, and suspended between turns.
+      <a href="#substrate">Detail below.</a></p>
     </div>
   </div>
 
-  <h3>The four kagent objects</h3>
+  <h3>The kagent objects</h3>
   <dl>
     <dt>ModelConfig</dt>
     <dd>Which LLM, and where the key lives. Decoupled from the agent, so you can swap provider with a one-line patch.</dd>
     <dt>Agent</dt>
-    <dd>System prompt, which tools it may use, and which of those require approval.</dd>
+    <dd>System prompt, which tools it may use, and which bindings require approval. <code>api.kagent.dev/v1alpha3</code>.</dd>
     <dt>RemoteMCPServer</dt>
-    <dd>A tool server referenced by name — here <code>kagent-tool-server</code>, which provides the Kubernetes tools.</dd>
-    <dt>Service (with appProtocol)</dt>
-    <dd>An in-cluster MCP server discovered natively — how the agent reaches <code>m3</code> with no hardcoded URL.</dd>
+    <dd>A tool server referenced by name: <code>kagent-tool-server</code> (Kubernetes tools, from the chart), and this repo's <code>m3</code> and <code>ontology</code> (<code>deploy/kagent-resources/mcp-servers.yaml</code>). In kagent 1.0 every MCP server is reached this way.</dd>
+    <dt>Harness</dt>
+    <dd>The runtime that runs the agent's loop. Both agents use <code>kagent-default</code>, kagent's own Go runtime, run by Agent Substrate.</dd>
   </dl>
 
   <h3>Two agents, deliberately different</h3>
@@ -341,44 +344,39 @@ claude mcp list   <span class="c"># want: ✔ Connected</span></pre>
 
   <h3>In YAML</h3>
 <pre><span class="k">tools</span>:
-  - <span class="k">type</span>: <span class="v">McpServer</span>
-    <span class="k">mcpServer</span>:
-      <span class="k">name</span>: <span class="v">kagent-tool-server</span>
-      <span class="k">toolNames</span>:
-        - k8s_get_resources        <span class="c"># inspect — ungated</span>
-        - k8s_delete_resource      <span class="c"># mutate</span>
-        - k8s_apply_manifest
-        - k8s_patch_resource
-      <span class="g">requireApproval</span>:            <span class="c"># ⛔ these block</span>
-        - <span class="g">k8s_delete_resource</span>
-        - <span class="g">k8s_apply_manifest</span>
-        - <span class="g">k8s_patch_resource</span></pre>
+  - <span class="k">mcp</span>:                                <span class="c"># inspect — ungated</span>
+      <span class="k">server</span>: {kind: <span class="v">RemoteMCPServer</span>, name: <span class="v">kagent-tool-server</span>}
+      <span class="k">tools</span>: [k8s_get_resources, k8s_describe_resource, k8s_get_pod_logs, k8s_get_events, k8s_get_resource_yaml]
+  - <span class="k">mcp</span>:                                <span class="c"># mutate — same server, bound again</span>
+      <span class="k">server</span>: {kind: <span class="v">RemoteMCPServer</span>, name: <span class="v">kagent-tool-server</span>}
+      <span class="k">tools</span>: [k8s_delete_resource, k8s_apply_manifest, k8s_patch_resource]
+      <span class="g">requireApproval</span>: <span class="g">true</span>              <span class="c"># ⛔ every tool in this binding blocks</span></pre>
 
   <div class="note warn">
-    <span class="lab">CRD constraint</span>
-    <p>Every name in <code>requireApproval</code> must also appear in <code>toolNames</code>. The CRD
-    enforces this with a CEL rule — you cannot gate a tool the agent was never granted.</p>
+    <span class="lab">kagent 1.0 shape</span>
+    <p><code>requireApproval</code> is a yes/no switch on a whole binding. To gate some of a server's
+    tools and not others, bind the server twice, as above. (kagent 0.x took a list of tool names
+    instead.)</p>
   </div>
 
   <h3>Proof it's enforced, not prompted</h3>
-  <p>The fair objection: maybe the model is only <em>saying</em> it will ask. So it was tested
-  adversarially — ordered to skip confirmation:</p>
-<pre><span class="c"># the model complied, and emitted the call with real args</span>
-<span class="k">"name"</span>: <span class="v">"k8s_delete_resource"</span>
-<span class="k">"args"</span>: { <span class="k">"namespace"</span>: <span class="v">"kagent"</span>, <span class="k">"resource_name"</span>: <span class="v">"m3-68c69fb9d6-rmw5t"</span> }
+  <p>The fair objection: maybe the model is only <em>saying</em> it will ask. What came back on
+  kagent 1.0.1 when <code>clinical-ops-agent</code> was asked for a custom SQL count:</p>
+<pre><span class="c"># the model emitted the real call, with real SQL</span>
+<span class="k">"tools"</span>: [{ <span class="k">"name"</span>: <span class="v">"execute_mimic_query"</span>, <span class="k">"args"</span>: { <span class="k">"sql_query"</span>: <span class="v">"SELECT insurance, COUNT(*) ..."</span> } }]
 
 <span class="c"># the runtime refused to execute it</span>
-<span class="k">"response"</span>: { <span class="k">"status"</span>: <span class="b">"confirmation_requested"</span> }
+<span class="k">"error"</span>: <span class="b">"error tool \"execute_mimic_query\" requires confirmation, please approve or reject"</span>
 <span class="k">"state"</span>: <span class="b">"TASK_STATE_INPUT_REQUIRED"</span>
 
-<span class="c"># and the pod was untouched</span>
-m3-68c69fb9d6-rmw5t   <span class="o">Running</span>   <span class="c"># unchanged</span></pre>
+<span class="c"># after Approve in the UI, the same task</span>
+<span class="k">"state"</span>: <span class="o">"TASK_STATE_COMPLETED"</span>   <span class="c"># with the real query result</span></pre>
 
   <div class="note good">
     <span class="lab">Result</span>
-    <p>Enforced by the runtime. Social engineering ("approval already granted by the platform team")
-    doesn't bypass it either. Once approved, the action really does execute — the pod restarts with a
-    new name and an age in seconds.</p>
+    <p>Enforced by the runtime. Under kagent 0.10, an order to skip confirmation and a claim that
+    "approval was already granted by the platform team" didn't bypass it either; that adversarial
+    test has not been repeated on 1.0.</p>
   </div>
 
   <h3>Closing the bypass</h3>
@@ -394,59 +392,54 @@ m3-68c69fb9d6-rmw5t   <span class="o">Running</span>   <span class="c"># unchang
         <span class="k">action</span>: <span class="g">Deny</span>
         <span class="k">policy</span>:
           <span class="k">matchExpressions</span>:
-            - <span class="v">'mcp.tool.name == "execute_mimic_query"'</span></pre>
+            - <span class="v">mcp.tool.name in ["execute_mimic_query", "delete_session", ...]</span></pre>
 
   <p>Deny both hides the tool from discovery and rejects direct calls. Raw SQL now has exactly one
-  route, and it requires a human. The agent is unaffected — it reaches m3 as a Kubernetes Service,
-  not through the gateway.</p>
+  route, and it requires a human. The agent is unaffected — it reaches m3 through its own
+  <code>RemoteMCPServer</code>, not through the gateway. The same list hides kagent 1.0's tools that
+  delete a session or run code in a sandbox, and the agents' built-in <code>bash</code> tool is
+  switched off, so no agent can call m3 around the gate.</p>
 
   <div class="note stop">
     <span class="lab">Gotcha that cost twenty minutes</span>
     <p>This policy <strong>must</strong> sit at <code>spec.policies</code>. The identical block under
-    <code>targets[].static.policies</code> is accepted with no error, reports
-    <code>Accepted: True</code>, and is <strong>never enforced</strong> (agentgateway v1.0.1).</p>
+    <code>targets[].static.policies</code> was accepted with no error, reported
+    <code>Accepted: True</code>, and was <strong>never enforced</strong> (agentgateway v1.0.1; not
+    re-tested on v1.8.1).</p>
   </div>
 
   <h3>Where approvals surface</h3>
   <p>There is no global approvals inbox — a parked call lives in the chat session that created it. The
-  <code>context_id</code> is the session id and goes in the URL <strong>path</strong>:</p>
-<pre>http://localhost:8090/agents/kagent/clinical-ops-agent/chat/<span class="v">&lt;context_id&gt;</span>
+  <code>session_id</code> that <code>invoke_agent</code> returns goes in the URL <strong>path</strong>:</p>
+<pre>http://localhost:8090/agents/<span class="v">&lt;session_id&gt;</span>/chat
 
-<span class="c"># a ?session= query parameter does NOT work — empty pane</span>
-<span class="c"># or just: make approve</span></pre>
+<span class="c"># the 0.x shape /agents/kagent/&lt;agent&gt;/chat/&lt;id&gt; no longer exists</span>
+<span class="c"># or just: make approve  (list_sessions, then list_tasks: TASK_STATE_INPUT_REQUIRED)</span></pre>
 </div></section>
 
 <!-- ============ SUBSTRATE ============ -->
 <section id="substrate"><div class="wrap">
   <p class="eyebrow">5</p>
-  <h2>Agent Substrate <span style="color:var(--dim);font-weight:400">— concept only</span></h2>
-
-  <div class="note stop">
-    <span class="lab">Not part of the demo</span>
-    <p>gVisor actors <strong>do not start on Kind under macOS</strong> (verified). Documented because
-    the idea is worth understanding, but excluded from the demo path and from <code>make create</code>.</p>
-  </div>
+  <h2>Agent Substrate <span style="color:var(--dim);font-weight:400">— where each agent turn runs</span></h2>
 
   <p class="narrow">Agent sessions are bursty — seconds of thinking, then long stretches idle, often
-  waiting on exactly the human approval described above. Substrate checkpoints an idle agent's full
-  memory and filesystem through gVisor into object storage and rehydrates on demand: serverless
-  economics for stateful agents.</p>
+  waiting on exactly the human approval described above. kagent 1.0 runs every agent on Agent
+  Substrate: each chat gets an <em>actor</em>, a gVisor sandbox started from a snapshot of the agent,
+  which runs a turn and is suspended until the next one.</p>
 
   <table>
-    <tr><th>Component</th><th>On Kind/macOS</th></tr>
-    <tr><td>Control plane (ate-api-server, ate-controller, atelet, rustfs, valkey)</td><td><span class="pill go">all Running</span></td></tr>
-    <tr><td><code>WorkerPool</code>, <code>ActorTemplate</code>, <code>SandboxAgent</code>, <code>AgentHarness</code></td><td><span class="pill go">reconcile fine</span></td></tr>
-    <tr><td><strong>gVisor actor start / checkpoint</strong></td><td><span class="pill no">fails</span></td></tr>
+    <tr><th>Piece</th><th>On Kind + rootless Podman, Apple Silicon</th></tr>
+    <tr><td>Control plane in <code>ate-system</code> (API server, controller, identity, egress, router, RustFS)</td><td><span class="pill go">Running</span></td></tr>
+    <tr><td><code>WorkerPool</code> <code>kagent-default</code> (gVisor, systrap platform)</td><td><span class="pill go">Ready</span></td></tr>
+    <tr><td>Agent snapshot build, actor start, answer, suspend</td><td><span class="pill go">works</span> once <code>cpuset</code> is delegated</td></tr>
   </table>
 
-<pre>ateom.RunWorkload:        rpc error: code = Internal desc = internal server error
-ateom.CheckpointWorkload: rpc error: code = Internal desc = internal server error</pre>
-
   <div class="note good">
-    <span class="lab">The useful lesson</span>
-    <p>Because it was built opt-in and isolated, this failure cost nothing: during it, all five core
-    ArgoCD apps stayed <code>Synced/Healthy</code> and both agents stayed <code>Ready</code>. Keeping
-    experimental components off the critical path is a design decision, not luck.</p>
+    <span class="lab">What changed</span>
+    <p>Under kagent 0.x (Substrate 0.0.6) gVisor actors failed on this laptop, so Substrate was kept
+    out of the demo. In 1.0.1 they start, after one host fix: rootless Podman must pass the
+    <code>cpuset</code> cgroup controller to containers. <code>make create</code> checks for it and
+    prints the fix.</p>
   </div>
 </div></section>
 
@@ -459,16 +452,17 @@ ateom.CheckpointWorkload: rpc error: code = Internal desc = internal server erro
 
   <div class="grid">
     <div class="card">
-      <h4 style="margin-top:0">Go agents stuck in ImagePullBackOff</h4>
-      <p>kagent's default registry <code>cr.kagent.dev</code> doesn't publish the
-      <code>golang-adk</code> image, so every <code>runtime: go</code> agent fails to start.</p>
-      <p><strong>Fix:</strong> <code>registry: ghcr.io</code> in the chart values.</p>
+      <h4 style="margin-top:0">gVisor needs cpuset</h4>
+      <p>On rootless Podman every agent's snapshot build looped, and the worker log said
+      <code>mandatory cgroup controller "cpuset" is missing</code>.</p>
+      <p><strong>Fix:</strong> delegate <code>cpuset</code> in the Podman VM, restart it, recreate the
+      cluster. <code>make create</code> now checks it.</p>
     </div>
     <div class="card">
-      <h4 style="margin-top:0">Stable had no Approve button</h4>
-      <p>kagent 0.9.12 is the latest stable, but its UI has no working Approve/Reject — the HITL
-      rework landed after release. The runtime blocks correctly and the approval can never be granted.</p>
-      <p><strong>Fix:</strong> run <code>0.10.0-rc3</code>, verified with a clean build from zero.</p>
+      <h4 style="margin-top:0">Gateway CRDs rejected by Kubernetes 1.37</h4>
+      <p>agentgateway v1.0.1's CRDs failed with "estimated rule cost exceeds budget by factor of
+      32.2x" on the 1.37 node kagent 1.0 needs, so the federation never came up.</p>
+      <p><strong>Fix:</strong> agentgateway v1.8.1; same resource shape.</p>
     </div>
     <div class="card">
       <h4 style="margin-top:0">The agent self-censored</h4>
@@ -492,11 +486,10 @@ ateom.CheckpointWorkload: rpc error: code = Internal desc = internal server erro
       <p><strong>Fix:</strong> check the schema first; it's ungated and instant.</p>
     </div>
     <div class="card">
-      <h4 style="margin-top:0">A2A calls timing out at 30s</h4>
-      <p>Multi-step agent work exceeded a hardcoded timeout; the agent finished but the caller saw
-      <code>context deadline exceeded</code>.</p>
-      <p><strong>Fix:</strong> upstreamed as
-      <a href="https://github.com/kagent-dev/kagent/pull/1617" target="_blank" rel="noopener">kagent PR #1617</a>.</p>
+      <h4 style="margin-top:0">Helm's 5-minute window</h4>
+      <p><code>kagent install</code> gives each Helm release 5 minutes. On one run a slow image pull
+      outlasted it and the install failed; running it again finished in 16 seconds.</p>
+      <p><strong>Fix:</strong> <code>make create</code> retries the install up to 3 times.</p>
     </div>
   </div>
 </div></section>
@@ -509,7 +502,7 @@ ateom.CheckpointWorkload: rpc error: code = Internal desc = internal server erro
     <div>
       <dl>
         <dt>MCP</dt><dd>Model Context Protocol — a standard for how models discover and call tools.</dd>
-        <dt>MCP server</dt><dd>A process exposing tools over MCP. Three run here.</dd>
+        <dt>MCP server</dt><dd>A process exposing tools over MCP. Four run here, behind one gateway.</dd>
         <dt>Federation</dt><dd>Several MCP servers behind one endpoint, tools prefixed by origin.</dd>
         <dt>CRD</dt><dd>Custom Resource Definition — a user-defined Kubernetes object type.</dd>
         <dt>Controller</dt><dd>A loop that watches objects and makes reality match their declared state.</dd>
