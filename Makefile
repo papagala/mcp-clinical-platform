@@ -27,18 +27,21 @@ OS   := $(shell uname -s | tr '[:upper:]' '[:lower:]')
 ARCH := $(shell uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')
 # Kubernetes 1.37 node images (Substrate needs 1.37+) ship with kind v0.33.0.
 KIND_MIN := 0.33.0
-# Kind's node is a container: Docker, or podman when KIND_EXPERIMENTAL_PROVIDER=podman.
-CTR := $(shell if [ "$$KIND_EXPERIMENTAL_PROVIDER" = podman ]; then echo podman; \
-	elif command -v docker >/dev/null 2>&1; then echo docker; else echo podman; fi)
 # Every kagent 1.0 tool call below goes to the controller's own MCP endpoint.
 KAGENT_MCP := http://localhost:8083/mcp
 
 -include .env
 export
 
+# Kind's node is a container: Docker, or podman when KIND_EXPERIMENTAL_PROVIDER=podman
+# (from the shell or .env) or no docker CLI is installed. _cluster asks the node itself.
+CTR := $(if $(filter podman,$(subst ",,$(KIND_EXPERIMENTAL_PROVIDER))),podman,$(if $(shell command -v docker 2>/dev/null),docker,podman))
+# The port-forwards this repo starts (make stop kills only these).
+PF_PATTERN := kubectl port-forward (svc/agentgateway-proxy|svc/kagent-ui|svc/argocd-server|svc/agentregistry|svc/kagent-controller|deploy/frontend)
+
 # --- Main targets ---
 
-create: _prereqs _cluster _kagent _argocd _gateway-api _secrets _deploy _agentgateway _wait _agents
+create: _prereqs _cluster _kagent _argocd _gateway-api _secrets _deploy _agentgateway _agents
 	@echo "\n✅ MCP Clinical Platform is ready!"
 	@echo "  next: make ports → make ontology-seed → make registry-seed"
 	@echo "  then open index.html and drive the demo from Claude Code\n"
@@ -60,21 +63,30 @@ ontology-seed:
 # and the UI shows it at /agents/<session_id>/chat. A waiting Session still
 # reports RUNTIME_STATE_READY, so this asks for each Session's tasks
 # (list_sessions, then list_tasks) and looks for TASK_STATE_INPUT_REQUIRED.
-# Checks the five most recent clinical-ops-agent Sessions. Needs `make ports`.
+# Checks the five most recent clinical-ops-agent Sessions. kagent lists Sessions
+# oldest first, a page at a time, so this reads every page before sorting.
+# Needs `make ports`.
 approve:
 	@command -v jq >/dev/null || { echo "❌ jq not found"; exit 1; }
 	@mcp() { curl -s -m 20 $(KAGENT_MCP) -H 'Content-Type: application/json' \
 		-H 'Accept: application/json, text/event-stream' \
 		-d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$$1\",\"arguments\":$$2}}" \
 		| sed 's/^data: //' | grep '^{' | jq -c '.result.structuredContent // empty' 2>/dev/null; }; \
-	SIDS=$$(mcp list_sessions '{"agent":{"namespace":"$(NS)","name":"clinical-ops-agent"},"all_states":true}' \
-		| jq -r '.sessions | sort_by(.created_at) | reverse | .[:5][] | .id' 2>/dev/null); \
+	ALL=$$(mktemp); trap 'rm -f "$$ALL"' EXIT; TOKEN=""; \
+	for page in $$(seq 1 50); do \
+		ARGS=$$(jq -cn --arg t "$$TOKEN" '{agent:{namespace:"$(NS)",name:"clinical-ops-agent"},all_states:true,page_size:100} + (if $$t == "" then {} else {page_token:$$t} end)'); \
+		PAGE=$$(mcp list_sessions "$$ARGS"); \
+		echo "$$PAGE" | jq -c '.sessions[]?' >> "$$ALL" 2>/dev/null; \
+		TOKEN=$$(echo "$$PAGE" | jq -r '.next_page_token // empty' 2>/dev/null); \
+		[ -n "$$TOKEN" ] || break; \
+	done; \
+	SIDS=$$(jq -rs 'sort_by(.created_at) | reverse | .[:5][] | .id' "$$ALL" 2>/dev/null); \
 	if [ -z "$$SIDS" ]; then \
 		echo "❌ no clinical-ops-agent sessions found (is 'make ports' running?)"; exit 1; \
 	fi; \
 	for SID in $$SIDS; do \
-		T=$$(mcp list_tasks "{\"session_id\":\"$$SID\"}" \
-			| jq -r '[.tasks[] | select(.state == "TASK_STATE_INPUT_REQUIRED")][0] // empty | "\(.task_id)\t\(.user)"'); \
+		T=$$(mcp list_tasks "{\"session_id\":\"$$SID\",\"page_size\":100}" \
+			| jq -r '[.tasks[] | select(.state == "TASK_STATE_INPUT_REQUIRED")] | last // empty | "\(.task_id)\t\(.user)"'); \
 		if [ -n "$$T" ]; then \
 			URL="http://localhost:8090/agents/$$SID/chat"; \
 			echo "⏸  Approval pending — $$(echo "$$T" | cut -f2 | cut -c1-80)"; \
@@ -84,8 +96,8 @@ approve:
 			exit 0; \
 		fi; \
 	done; \
-	echo "ℹ️  Nothing to approve in the last 5 clinical-ops-agent sessions."; \
-	echo "   The agent answered without calling a gated tool."
+	echo "ℹ️  No call is waiting for approval in the last 5 clinical-ops-agent sessions."; \
+	echo "   Either no gated tool was called, or its call was already approved, rejected or cancelled."
 
 claude-model:
 	@[ -n "$$ANTHROPIC_API_KEY" ] || (echo "❌ ANTHROPIC_API_KEY not set"; exit 1)
@@ -104,14 +116,14 @@ claude-model:
 # sandbox started from a snapshot and suspended between turns.
 substrate-status:
 	@echo "\n🧬 Agent Substrate\n"
-	@kubectl get workerpools.ate.dev -A --no-headers 2>/dev/null | awk '{printf "  pool    %-30s ready=%s\n", $$2, $$4}'
+	@kubectl get workerpools.ate.dev -A --no-headers 2>/dev/null | awk '{printf "  pool    %-30s ready=%s/%s\n", $$2, $$5, $$3}'
 	@kubectl get harnesses.api.kagent.dev -n $(NS) --no-headers 2>/dev/null | awk '{printf "  harness %s\n", $$1}'
 	@kubectl get agents.api.kagent.dev -n $(NS) --no-headers 2>/dev/null | awk '{printf "  agent   %-30s ready=%s\n", $$1, $$2}'
 	@echo ""
 	@kubectl get pods -n ate-system --no-headers 2>/dev/null | awk '{printf "  %-50s %s\n", $$1, $$3}'
 
 ports:
-	@pkill -f "kubectl port-forward" 2>/dev/null || true
+	@pkill -f "$(PF_PATTERN)" 2>/dev/null || true
 	@sleep 1
 	@kubectl port-forward svc/agentgateway-proxy -n $(GWNS) 4000:80 >/dev/null 2>&1 &
 	@kubectl port-forward svc/kagent-ui -n $(NS) 8090:8080 >/dev/null 2>&1 &
@@ -119,8 +131,19 @@ ports:
 	@kubectl port-forward svc/agentregistry -n $(NS) 12121:12121 >/dev/null 2>&1 &
 	@kubectl port-forward svc/kagent-controller -n $(NS) 8083:8083 >/dev/null 2>&1 &
 	@kubectl port-forward deploy/frontend -n $(AONS) 3000:3000 3003:3003 >/dev/null 2>&1 &
-	@sleep 2
-	@echo "✅ Port-forwards running"
+	@sleep 3
+	@# Check who listens on each port. A forward whose service isn't up yet exits; one
+	@# whose port another program already holds may still listen on the other IP
+	@# family, so a request to localhost can reach the wrong program. Say which.
+	@if command -v lsof >/dev/null; then DOWN=""; BUSY=""; \
+		for p in 4000 8090 8080 12121 8083 3000 3003; do \
+			L=$$(lsof -nP -iTCP:$$p -sTCP:LISTEN -Fc 2>/dev/null | sed -n 's/^c//p' | sort -u | paste -sd, -); \
+			case "$$L" in kubectl) ;; "") DOWN="$$DOWN $$p";; *) BUSY="$$BUSY $$p($$L)";; esac; \
+		done; \
+		[ -z "$$DOWN" ] || echo "⚠️  Not forwarded:$$DOWN (service not up yet? make status, then make ports again)"; \
+		[ -z "$$BUSY" ] || echo "⚠️  Another program also listens on:$$BUSY. Stop it, then make ports again."; \
+		[ -n "$$DOWN$$BUSY" ] || echo "✅ Port-forwards running"; \
+	else echo "✅ Port-forwards started (install lsof to have them checked)"; fi
 	@echo "  agentgateway MCP: http://localhost:4000/mcp"
 	@echo "  kagent UI:        http://localhost:8090"
 	@echo "  kagent MCP:       http://localhost:8083/mcp (sessions, tasks, approvals)"
@@ -139,7 +162,7 @@ ports:
 		echo "  ℹ️  ontology not seeded yet → run: make ontology-seed"
 
 stop:
-	@pkill -f "kubectl port-forward" 2>/dev/null || true
+	@pkill -f "$(PF_PATTERN)" 2>/dev/null || true
 	@echo "✅ Stopped"
 
 status:
@@ -167,7 +190,9 @@ _prereqs:
 	@command -v curl >/dev/null    || (echo "❌ curl not found"; exit 1)
 	@command -v jq >/dev/null      || (echo "❌ jq not found (make approve and make ports need it)"; exit 1)
 	@command -v kubectl >/dev/null || (echo "❌ kubectl not found"; exit 1)
-	@command -v helm >/dev/null    || (echo "❌ helm not found"; exit 1)
+	@command -v helm >/dev/null    || (echo "❌ helm not found (the kagent CLI runs it)"; exit 1)
+	@case "$$(helm version --short 2>/dev/null)" in v3.*) ;; *) \
+		echo "⚠️  helm $$(helm version --short 2>/dev/null) is untested here; the kagent CLI was tested with helm v3.19.2 (brew install helm@3)";; esac
 	@command -v uv >/dev/null      || (echo "❌ uv not found (make ontology-seed needs it)"; exit 1)
 	@case "$$OPENAI_API_KEY" in ""|*your-key-here*) \
 		echo "❌ OPENAI_API_KEY not set in .env — kagent's agents"; exit 1;; esac
@@ -182,16 +207,19 @@ _cluster:
 	@kind create cluster --config deploy/kind/cluster-config.yaml --wait 120s
 	@# gVisor needs the cpuset cgroup controller. Rootless podman does not hand it
 	@# to containers by default, and every agent would then fail to start.
-	@if ! $(CTR) exec $(NODE) cat /sys/fs/cgroup/cgroup.controllers | grep -qw cpuset; then \
+	@# Substrate's gVisor networking also needs proxy ARP/NDP on the node (lost on node restart).
+	@# Kind chose the container runtime itself, so ask which one holds the node.
+	@RT=$$(if command -v podman >/dev/null 2>&1 && podman container exists $(NODE) 2>/dev/null; then echo podman; else echo docker; fi); \
+	CG=$$($$RT exec $(NODE) cat /sys/fs/cgroup/cgroup.controllers) || { echo "❌ could not run '$$RT exec $(NODE)': is the Kind node running?"; exit 1; }; \
+	if ! echo "$$CG" | grep -qw cpuset; then \
 		echo "❌ The Kind node has no cpuset cgroup controller: gVisor (every kagent 1.0 agent) cannot start."; \
-		echo "   Node controllers: $$($(CTR) exec $(NODE) cat /sys/fs/cgroup/cgroup.controllers)"; \
+		echo "   Node controllers: $$CG"; \
 		echo "   Rootless podman fix (once per machine), then run make create again:"; \
 		echo "   podman machine ssh \"sudo sed -i 's/^Delegate=.*/Delegate=memory pids cpu cpuset io/' /etc/systemd/system/user@.service.d/delegate.conf\" && podman machine stop && podman machine start"; \
-		exit 1; fi
-	@# Substrate's gVisor networking needs proxy ARP/NDP on the node (lost on node restart).
-	@$(CTR) exec $(NODE) sysctl -q -w net.ipv4.conf.all.proxy_arp=1
-	@$(CTR) exec $(NODE) sysctl -q -e -w net.ipv6.conf.all.proxy_ndp=1
-	@echo "   ✅ node ready: cpuset delegated, proxy ARP on"
+		exit 1; fi; \
+	$$RT exec $(NODE) sysctl -q -w net.ipv4.conf.all.proxy_arp=1 && \
+	$$RT exec $(NODE) sysctl -q -e -w net.ipv6.conf.all.proxy_ndp=1 && \
+	echo "   ✅ node ready ($$RT): cpuset delegated, proxy ARP on"
 
 # The pinned kagent CLI, checked against the release's sha256. bin/ is gitignored.
 $(KAGENT):
@@ -206,15 +234,16 @@ $(KAGENT):
 # kagent 1.0.1 + Agent Substrate 1.0.0 + their Postgres, in the order the CLI
 # owns (six Helm releases plus CA pools, database logins and signing keys).
 # The key reaches the CLI only through the environment, never argv or a file.
-# Each Helm release gets 5 min inside the CLI; on a slow network an image pull can
-# outlast that. Re-running the install picks up where it stopped, so try 3 times.
+# Each Helm release gets 5 min inside the CLI (fixed; the CLI's own --timeout flag
+# does not change it); on a slow network an image pull can outlast that.
+# Re-running the install picks up where it stopped, so try 3 times.
 _kagent: $(KAGENT)
 	@echo "🤖 Installing kagent $(KAGENT_VERSION) + Agent Substrate (gVisor)..."
 	@for n in 1 2 3; do \
 		OPENAI_API_KEY="$$(printf '%s' "$$OPENAI_API_KEY" | tr -d '"')" \
-			$(KAGENT) --config deploy/kagent/install.yaml install --namespace $(NS) --timeout 30m && break; \
+			$(KAGENT) --config deploy/kagent/install.yaml install --namespace $(NS) && break; \
 		if [ $$n = 3 ]; then echo "❌ kagent install failed 3 times; see the error above"; exit 1; fi; \
-		echo "   ⚠️  attempt $$n failed (often a slow image pull outlasting Helm's 5 min); retrying..."; \
+		echo "   ⚠️  attempt $$n failed (see the error above; a slow image pull outlasting Helm's 5 min is the usual cause); retrying..."; \
 	done
 	@kubectl wait --for=condition=available deployment -n $(NS) --all --timeout=300s >/dev/null
 	@echo "   ✅ kagent $(KAGENT_VERSION) installed"
@@ -279,15 +308,6 @@ _agentgateway:
 		if [ "$$READY" = "1" ]; then echo "   ✅ agentgateway-proxy running"; break; fi; \
 		if [ $$i = 60 ]; then echo "❌ agentgateway-proxy not ready after 5 min (kubectl get pods -n $(GWNS))"; exit 1; fi; \
 		sleep 5; \
-	done
-
-_wait:
-	@for label in "app.kubernetes.io/name=kagent,app.kubernetes.io/component=controller" "app.kubernetes.io/name=m3" "app.kubernetes.io/name=agentregistry"; do \
-		for i in $$(seq 1 30); do \
-			PHASE=$$(kubectl get pods -n $(NS) -l "$$label" -o jsonpath='{.items[0].status.phase}' 2>/dev/null); \
-			if [ "$$PHASE" = "Running" ]; then echo "   ✅ $$label running"; break; fi; \
-			sleep 10; \
-		done; \
 	done
 
 _agents:
