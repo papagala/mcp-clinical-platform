@@ -153,7 +153,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:20px;flex-wrap:wrap}
   placeholder. A clean run took 6 to 22 minutes on the test Mac, most of it image downloads.</p>
 
 <pre>brew install kind kubectl helm uv jq
-git clone -b feat/kagent-1.0 https://github.com/papagala/mcp-clinical-platform.git
+git clone -b feat/auto-ontology https://github.com/papagala/mcp-clinical-platform.git
 cd mcp-clinical-platform
 cp .env.template .env  <span class="c"># fill in OPENAI_API_KEY and NVIDIA_API_KEY</span>
 
@@ -162,7 +162,7 @@ make ports          <span class="c"># port-forwards; run after make create, befo
 make ontology-seed  <span class="c"># draft → certify the ontology, give agents their identity</span>
 make registry-seed  <span class="c"># publish this platform into its own catalogue</span></pre>
 
-  <p>The <code>-b feat/kagent-1.0</code> is needed until that branch is merged. The
+  <p>The <code>-b feat/auto-ontology</code> is needed until that branch is merged. The
   <a href="README.md#quickstart">README Quickstart</a>
   has timings and notes for each step.</p>
 

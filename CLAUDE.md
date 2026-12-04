@@ -197,7 +197,7 @@ agentgateway **v1.8.1**: bumped from v1.0.1 because Kubernetes 1.37 rejects v1.0
 
 Auto Ontology **1.3.0**, installed from **NGC**, not from the chart in NVIDIA's git repo: the git chart's `alembicRevision` (`8d94b61ac2f0`) runs ahead of the 1.3.0 images (`caee572fa81c`), so the backend init container waits forever. Bump the chart and the adapter image together, from NGC.
 
-ArgoCD apps `m3` and `auto-ontology` track `targetRevision: feat/kagent-1.0`, so the branch deploys from itself — push before relying on a sync. **Switch both back to `HEAD` on merge** (`deploy/argocd/m3-app.yaml`, `deploy/argocd/auto-ontology-app.yaml`), and at the same time drop the `-b <branch>` from the clone commands in `README.md`, `index.html` and `deep-dive.html`.
+ArgoCD apps `m3` and `auto-ontology` track `targetRevision: feat/auto-ontology`, so the branch deploys from itself — push before relying on a sync. `feat/kagent-1.0` was fast-forwarded into `feat/auto-ontology`; a push to `feat/kagent-1.0` alone no longer reaches ArgoCD. **Switch both back to `HEAD` on merge** (`deploy/argocd/m3-app.yaml`, `deploy/argocd/auto-ontology-app.yaml`), and at the same time drop the `-b <branch>` from the clone commands in `README.md`, `index.html` and `deep-dive.html`.
 
 If an ArgoCD app ever sits `Unknown/Healthy` on an old revision after a pin change, read `.status.conditions` — a failed `helm pull` leaves the deployed state correct and silently ignores the new pin, so the cluster looks fine while GitOps has actually stopped.
 

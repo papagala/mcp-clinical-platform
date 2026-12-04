@@ -207,7 +207,7 @@ With Docker or rootful podman, `make create` runs the same check; neither was te
 ### Build it
 
 ```bash
-git clone -b feat/kagent-1.0 https://github.com/papagala/mcp-clinical-platform.git
+git clone -b feat/auto-ontology https://github.com/papagala/mcp-clinical-platform.git
 cd mcp-clinical-platform
 cp .env.template .env      # fill in OPENAI_API_KEY and NVIDIA_API_KEY
 
@@ -217,7 +217,7 @@ make ontology-seed  # draft → certify the ontology, give agents their identity
 make registry-seed  # publish the platform into its own catalogue
 ```
 
-Clone with `-b feat/kagent-1.0` until that branch is merged: it is the only branch on kagent 1.0, and `main` doesn't have the ontology layer yet.
+Clone with `-b feat/auto-ontology` until that branch is merged: `main` has neither kagent 1.0 nor the ontology layer yet.
 
 | Step | Time | Notes |
 |---|---|---|
@@ -228,7 +228,7 @@ Clone with `-b feat/kagent-1.0` until that branch is merged: it is the only bran
 
 So the first time, budget a little over an hour from `make create` to a working demo (6 to 22 min for `make create` here, then about 45 min for `make ontology-seed`).
 
-> **ArgoCD deploys from GitHub, not from your working copy.** The `m3` and `auto-ontology` Applications track the `feat/kagent-1.0` branch of `papagala/mcp-clinical-platform` (they switch to `HEAD` on merge). To change what they deploy, fork the repo and point `repoURL` at your fork. kagent itself ([`deploy/kagent/`](deploy/kagent/)), the gateway resources, the agents and `clinical-definitions.yaml` are applied from your local files.
+> **ArgoCD deploys from GitHub, not from your working copy.** The `m3` and `auto-ontology` Applications track the `feat/auto-ontology` branch of `papagala/mcp-clinical-platform` (they switch to `HEAD` on merge). To change what they deploy, fork the repo and point `repoURL` at your fork. kagent itself ([`deploy/kagent/`](deploy/kagent/)), the gateway resources, the agents and `clinical-definitions.yaml` are applied from your local files.
 
 > **Why kagent is not an ArgoCD app.** `kagent install` does more than install Helm charts: between six releases it creates certificate authorities, signing keys, a Postgres with certificate logins and a namespace label, in a fixed order. ArgoCD can't replay those steps, so `make create` runs the pinned CLI instead and ArgoCD deploys the rest.
 
