@@ -75,7 +75,7 @@ publish servers "kagent — agent orchestration" "$(cat <<EOF
   "\$schema": "$SCHEMA",
   "name": "$NS/kagent",
   "title": "kagent — Agent Orchestration",
-  "description": "Kubernetes-native agent runtime; every agent runs in a gVisor sandbox on Agent Substrate. Tools include list_agents, invoke_agent, list_sessions, list_tasks.",
+  "description": "Kubernetes-native agent runtime. Each agent runs in a gVisor sandbox (Agent Substrate).",
   "version": "1.0.1"
 }
 EOF
