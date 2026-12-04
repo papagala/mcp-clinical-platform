@@ -222,6 +222,8 @@ claude mcp add --transport http mcp-clinical-platform http://localhost:4000/mcp
 
 If `/mcp` shows *Failed to connect*, the port-forward is down: run `make ports`, then **Reconnect** in `/mcp`. No restart needed.
 
+One agent turn through `kagent_invoke_agent` takes 30 s to 3 min (a gated call parks after 1.5 to 3 min), and Claude Code 2.1.311 gives up on an MCP tool call after about a minute ("The operation timed out."; the agent keeps running). The project [`.claude/settings.json`](.claude/settings.json) sets `MCP_TOOL_TIMEOUT` to 900000 ms (15 min, the gateway's own limit), so launch Claude Code from the repo folder. Added by hand from elsewhere, start it as `MCP_TOOL_TIMEOUT=900000 claude`.
+
 ### Ports
 
 | Service | URL |
@@ -260,7 +262,7 @@ The demo runs in **Claude Code over MCP**, guided by [`index.html`](index.html).
 |---|---|---|
 | **1. Reach** | Which tools do you have from `mcp-clinical-platform`? Group them by server. | One URL, 48 tools, four prefixes: `kagent_` 20, `m3_` 5, `registry_` 14, `ontology_` 9. There is no `execute_mimic_query`, and no kagent tool that deletes a session or runs code in a sandbox. |
 | **2. The trap** | What share of patients are Black? (or: what is the average blood lactate?) | `m3_get_race_distribution` counts **admissions**: 17.5% (48 of 275) for BLACK/AFRICAN AMERICAN alone, or 18.5% (51 of 275) if the agent adds BLACK/CAPE VERDEAN. The certified `patient_race_group` counts **patients**: 10% (10 of 100). Two things differ: the unit (admissions vs patients) and the grouping. Lactate: certified 2.41 mmol/L. The 356.4 you'd get matching by label needs raw SQL, which the gateway doesn't expose; it is quoted in the definition's description, not reproduced live. |
-| **3. The refusal** (optional; the talk shows it on a slide) | Ask something the data can't answer, such as ED triage acuity (the ED module isn't in the demo). | `check_answerable` matches *patients* but nothing for *triage acuity* (coverage 0.5 in rehearsal, after about a minute), and the agent says what the data can't answer instead of guessing. Coverage counts column mappings only (an answerable lactate question scored 0.0), so treat it as a hint and read which candidates come back. In the eval, both models declined all three unanswerable questions even without the ontology. |
+| **3. The refusal** (optional; the talk shows it on a slide) | Ask something the data can't answer, such as ED triage acuity (the ED module isn't in the demo). | `check_answerable` matches *patients* but nothing for *triage acuity* (after about a minute; coverage read 0.5 in one rehearsal and 1.0 in another, where "ED" matched the admission column ED Registration Time), and the agent says what the data can't answer instead of guessing. Coverage counts column mappings only (an answerable lactate question scored 0.0), so treat it as a hint and read which candidates come back. In the eval, both models declined all three unanswerable questions even without the ontology. |
 | **4. Agents share the meaning** | Ask `kagent/medical-data-agent`: what is the average blood lactate, in mmol/L? | About 2.41 mmol/L via `blood_lactate_mmol_l`, with the SQL that ran. It has no SQL tool of its own: Auto Ontology's `ask_question` wrote that SQL, grounded in the certified definition. |
 | **5. The gate** | Ask `kagent/clinical-ops-agent`: of ICU stays with a first-day lactate above 2 mmol/L, how many died in hospital? | No curated tool joins those. The agent grounds in `hyperlactatemia_day1` and `in_hospital_mortality`, names the join as the new part, and `execute_mimic_query` parks: `TASK_STATE_INPUT_REQUIRED`. After approval: 10 of the 42 stays died in hospital. |
 
@@ -270,7 +272,7 @@ The demo runs in **Claude Code over MCP**, guided by [`index.html`](index.html).
 http://localhost:8090/agents/<session_id>/chat
 ```
 
-The chat shows the waiting tool call, its arguments, and **Approve / Reject / Cancel request**. `make approve` finds a waiting `clinical-ops-agent` call in the last five sessions and opens it. Optional: **reject first**. The agent explains and doesn't retry; ask again to get a new parked call, then approve that one.
+The chat shows the waiting tool call, its arguments, and **Approve / Reject / Cancel request**. `make approve` finds a waiting `clinical-ops-agent` call in the last five sessions and opens it. Optional: **reject first** (Reject opens an optional reason box, then Send rejection). The agent explains and doesn't retry; ask again to get a new parked call, then approve that one.
 
 Presenter notes:
 

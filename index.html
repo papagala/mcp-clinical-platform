@@ -316,7 +316,10 @@ claude                   # open Claude Code here, in the repo folder</pre><butto
       <div class="n">CLAUDE</div>
       <h3>Open Claude Code in the repo</h3>
       <p>From inside the folder, so it picks up <code>.mcp.json</code> (one entry:
-      <code>localhost:4000/mcp</code>), <code>CLAUDE.md</code> and the permission rules.</p>
+      <code>localhost:4000/mcp</code>), <code>CLAUDE.md</code> and the permission rules.
+      <code>.claude/settings.json</code> also gives each tool call up to 15 minutes
+      (<code>MCP_TOOL_TIMEOUT</code>): one agent turn takes 30 seconds to 3 minutes, and Claude Code
+      gives up after one minute by default.</p>
       <p class="sub">Type <code>/mcp</code>: <code>mcp-clinical-platform</code> should show as
       connected. Optional: <code>make registry-seed</code> fills the tool catalogue.</p>
     </div>
@@ -419,8 +422,10 @@ claude                   # open Claude Code here, in the repo folder</pre><butto
     <p>The demo holds MIMIC-IV's hospital and ICU records. The emergency department module isn't
     part of it.</p>
     <div class="cp"><pre>What ED triage acuity (ESI) did these patients arrive with? Check with ontology_check_answerable before you answer.</pre><button class="cpbtn">Copy</button></div>
-    <p class="watch"><b>Watch for:</b> about a minute of waiting (72 seconds in rehearsal). Then
-    partial coverage, 0.5 in rehearsal: "patients" matched and nothing matched triage acuity.
+    <p class="watch"><b>Watch for:</b> about a minute of waiting (53 to 72 seconds in rehearsals).
+    Then a coverage score and its candidates: "patients" matched and nothing matched triage acuity.
+    The score moves with the draft: 0.5 in one rehearsal, 1.0 in another, where "ED" matched the
+    admission column ED Registration Time.
     Then an answer that says what this data can't tell you, ideally with the closest question it
     can answer. Not a made-up number.</p>
     <p class="watch proves"><b>Proves:</b> "not from this data" is a correct answer, and worth
@@ -482,8 +487,11 @@ claude                   # open Claude Code here, in the repo folder</pre><butto
     <p style="font-size:14.5px">Approve it there and the answer lands in that chat: of 86 ICU stays
     with a first-day lactate, 42 had one above 2 mmol/L, and <strong>10 of those 42 died in
     hospital</strong>. If your number differs, that difference is exactly what the approver is
-    there to read. (Try rejecting one first: the agent explains, and doesn't retry. Ask again to
-    get a new paused call, then approve that one.) The chat shows the waiting call with its SQL
+    there to read. If the approved SQL fails (a wrong column, say), the agent fixes it and asks
+    again: every call waits, so approve the second one too. (Try rejecting one first:
+    <strong>Reject</strong> asks for an optional reason, then <strong>Send rejection</strong>.
+    The agent explains, and doesn't retry. Ask again to get a new paused call, then approve that
+    one.) The chat shows the waiting call with its SQL
     and three buttons, <strong>Approve / Reject / Cancel request</strong>, drawn by the platform
     itself.</p>
 
