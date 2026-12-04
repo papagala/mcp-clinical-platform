@@ -507,7 +507,7 @@ Claude Code (2.1.311) first tries `server/discover` at `2026-07-28` and, when th
 
 Three settings produce this and **must move together**: `spec.mcp.sessionRouting: Stateless` in [`deploy/agentgateway/k8s-resources.yaml`](deploy/agentgateway/k8s-resources.yaml), `env.statelessHttp: "true"` in [`helm-charts/m3/values.yaml`](helm-charts/m3/values.yaml), and `FASTMCP_STATELESS_HTTP: "true"` on the ontology adapter in [`deploy/auto-ontology/ontology-mcp.yaml`](deploy/auto-ontology/ontology-mcp.yaml). A stateless gateway in front of a stateful FastMCP server answers `HTTP 200` with an **empty body**. It looks like a hung tool, not a config error.
 
-m3 needed no source change for this (FastMCP reads `stateless_http` as a global setting), and `kubectl scale deploy m3 -n kagent --replicas=2` is safe. The deployed m3 image ships fastmcp 2.13.0.2 / mcp 1.21.0, not the version in m3's upstream `uv.lock`; its Dockerfile never applies the lockfile.
+m3 needed no source change for this (FastMCP reads `stateless_http` as a global setting), and two m3 replicas are safe. A bare `kubectl scale deploy m3 -n kagent --replicas=2` doesn't stick, though: ArgoCD's `selfHeal` puts it back to the one replica in git within seconds. The deployed m3 image ships fastmcp 2.13.0.2 / mcp 1.21.0, not the version in m3's upstream `uv.lock`; its Dockerfile never applies the lockfile.
 
 End to end, Claude Code gets `2025-06-18`, the gateway's revision. kagent 1.0.1 already speaks `2026-07-28`, but m3, the ontology adapter and agentregistry don't, and the gateway doesn't either.
 

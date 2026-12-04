@@ -80,7 +80,7 @@ m3 needs no source change and no image rebuild for this: FastMCP reads `stateles
 
 The ontology adapter runs NVIDIA's image (`nvcr.io/nvidia/auto-ontology-mcp:1.3.0`, fastmcp **3.4.7** / mcp **1.29.0**); stateless comes from the env var, not code. NVIDIA's OAuth sidecar is left as NVIDIA ships it, stateful. That is fine only because it is never behind the gateway: humans reach it directly through `make ports`. Don't add it as a gateway target without making it stateless too.
 
-Because m3 is stateless, `kubectl scale deploy m3 -n kagent --replicas=2` is now safe — verified, both replicas serve a cold `tools/call` with no `initialize`. That makes the clinical-ops skill example "Scale the m3 deployment to 2 replicas" in `clinical-ops-agent.yaml` demoable rather than a landmine.
+Because m3 is stateless, two replicas are safe — verified on kagent 1.0.1: both replicas serve a cold `tools/call` with no `initialize`. But the ArgoCD app `m3` has `selfHeal: true` and the chart pins `replicaCount: 1`, so a bare `kubectl scale deploy m3 -n kagent --replicas=2` (or clinical-ops-agent's "Scale the m3 deployment to 2 replicas") is reverted within seconds, and calls that land on the pod being removed fail with `failed to send message` for a moment. To test two replicas, turn off `selfHeal` on the live `m3` Application first and turn it back on afterwards, or set `replicaCount` in git.
 
 ## Datasets: `m3` vs `m3-full` — never both in one answer
 
