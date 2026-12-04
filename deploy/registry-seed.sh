@@ -75,8 +75,8 @@ publish servers "kagent — agent orchestration" "$(cat <<EOF
   "\$schema": "$SCHEMA",
   "name": "$NS/kagent",
   "title": "kagent — Agent Orchestration",
-  "description": "Kubernetes-native agent runtime. Tools: list_agents, invoke_agent.",
-  "version": "0.10.0-rc3"
+  "description": "Kubernetes-native agent runtime; every agent runs in a gVisor sandbox on Agent Substrate. Tools include list_agents, invoke_agent, list_sessions, list_tasks.",
+  "version": "1.0.1"
 }
 EOF
 )"
@@ -110,8 +110,8 @@ publish agents "medical-data-agent (ungated)" "$(cat <<EOF
 {
   "name": "medical-data-agent",
   "description": "Answers MIMIC-IV questions via certified ontology definitions. Writes no SQL. Ungated.",
-  "version": "0.10.0-rc3",
-  "image": "ghcr.io/kagent-dev/kagent/golang-adk:0.10.0-rc3",
+  "version": "1.0.1",
+  "image": "ghcr.io/kagent-dev/kagent/golang-adk:1.0.1",
   "language": "go",
   "framework": "kagent",
   "modelProvider": "OpenAI",
@@ -125,8 +125,8 @@ publish agents "clinical-ops-agent (approval-gated)" "$(cat <<EOF
 {
   "name": "clinical-ops-agent",
   "description": "Platform SRE for the clinical data plane. 4 tools require human approval.",
-  "version": "0.10.0-rc3",
-  "image": "ghcr.io/kagent-dev/kagent/golang-adk:0.10.0-rc3",
+  "version": "1.0.1",
+  "image": "ghcr.io/kagent-dev/kagent/golang-adk:1.0.1",
   "language": "go",
   "framework": "kagent",
   "modelProvider": "OpenAI",

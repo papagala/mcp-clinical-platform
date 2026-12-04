@@ -2,7 +2,7 @@
 # Deploys the m3 MIMIC-IV MCP server from this repository's helm chart
 #
 # ⚠️  UPDATE repoURL to your fork/repo before deploying
-# targetRevision tracks the feat/auto-ontology branch — switch back to HEAD on merge.
+# targetRevision tracks the feat/kagent-1.0 branch — switch back to HEAD on merge.
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -14,7 +14,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/papagala/mcp-clinical-platform.git
-    targetRevision: feat/auto-ontology
+    targetRevision: feat/kagent-1.0
     path: helm-charts/m3
     helm:
       valueFiles:

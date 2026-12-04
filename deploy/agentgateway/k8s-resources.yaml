@@ -27,11 +27,16 @@ metadata:
 spec:
   # Raw SQL over patient records must not be reachable directly. It is exposed
   # only through clinical-ops-agent, where requireApproval gates it — the agent
-  # talks to m3 as a K8s Service, bypassing this gateway policy.
+  # reaches m3 through its own RemoteMCPServer, not through this gateway.
   #
   # Without this, any gateway client can call m3_execute_mimic_query and skip
   # the approval entirely. Deny both hides it from tools/list and rejects
   # call_tool.
+  #
+  # kagent 1.0's /mcp also brings tools that destroy state or run code:
+  # deleting a Session (with its pending approvals) or a checkpoint, and
+  # creating, writing to, running in, killing or deleting a sandbox. None of
+  # them is part of the demo, so the same Deny hides them from Claude Code.
   #
   # NOTE: this policy MUST sit at spec.policies (backend level). The same block
   # under targets[].static.policies is silently accepted but never enforced in
@@ -42,7 +47,11 @@ spec:
         action: Deny
         policy:
           matchExpressions:
-            - 'mcp.tool.name == "execute_mimic_query"'
+            - >-
+              mcp.tool.name in ["execute_mimic_query",
+              "delete_session", "delete_session_checkpoint",
+              "create_sandbox", "write_sandbox_file", "start_sandbox_process",
+              "kill_sandbox_process", "delete_sandbox"]
   mcp:
     # No protocol-level session: the gateway stops minting Mcp-Session-Id and
     # every POST stands alone, so any replica can answer any request. This is

@@ -7,7 +7,7 @@
 # The Secret it consumes (auto-ontology-secrets: NVIDIA key, admin password,
 # AUTH_SECRET) is created by `make create` from .env and never lives in git.
 #
-# targetRevision tracks this branch. Switch back to HEAD on merge (m3-app.yaml too).
+# targetRevision tracks this branch (feat/kagent-1.0). Switch back to HEAD on merge (m3-app.yaml too).
 apiVersion: argoproj.io/v1alpha1
 kind: Application
 metadata:
@@ -19,7 +19,7 @@ spec:
   project: default
   source:
     repoURL: https://github.com/papagala/mcp-clinical-platform.git
-    targetRevision: feat/auto-ontology
+    targetRevision: feat/kagent-1.0
     path: deploy/auto-ontology
   destination:
     server: https://kubernetes.default.svc

@@ -6,3 +6,4 @@
 deploy/auto-ontology/charts/
 __pycache__/
 eval/results/
+bin/

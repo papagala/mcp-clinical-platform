@@ -3,9 +3,11 @@
 # non-recursively, so this is inert unless you run `make claude-model`.
 #
 # Swap an agent onto Claude with one patch:
-#   kubectl patch agent clinical-ops-agent -n kagent --type=merge \
-#     -p '{"spec":{"declarative":{"modelConfig":"claude-model"}}}'
-apiVersion: kagent.dev/v1alpha2
+#   kubectl patch agents.api.kagent.dev clinical-ops-agent -n kagent --type=merge \
+#     -p '{"spec":{"template":{"inline":{"modelConfig":{"name":"claude-model"}}}}}'
+# The patch builds a new revision of the agent. Sessions that already exist
+# stay on the old model; start a new chat to use Claude.
+apiVersion: api.kagent.dev/v1alpha3
 kind: ModelConfig
 metadata:
   name: claude-model

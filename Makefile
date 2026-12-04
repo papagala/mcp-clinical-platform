@@ -1,27 +1,44 @@
 # MCP Clinical Platform
 # Usage: make create && make ports && make ontology-seed && make registry-seed
 # The demo itself runs in Claude Code — see index.html
-.PHONY: create destroy ports stop status logs registry-seed ontology-seed approve claude-model substrate substrate-status
+.PHONY: create destroy ports stop status logs registry-seed ontology-seed approve claude-model substrate-status
 
 CLUSTER  := mcp-clinical
 NS       := kagent
 GWNS     := agentgateway-system
 AONS     := auto-ontology
+NODE     := $(CLUSTER)-control-plane
 # Auto Ontology 1.3.0's default chat model fails structured output on NVIDIA's
 # hosted API for long prompts (the top-level guided_json fix, NVIDIA PR #547,
 # landed after 1.3.0). These two pass; override in .env. Drop on the next image.
 AO_REASONING_MODEL     ?= nvidia/nemotron-3-ultra-550b-a55b
 AO_NON_REASONING_MODEL ?= nvidia/nemotron-3.5-super-vl-120b-a12b
-# Agent Substrate (opt-in) — gVisor actor image, must match the substrate chart version
-SUBSTRATE_VERSION := v0.0.6
-ATEOM_IMAGE       := ghcr.io/kagent-dev/substrate/ateom-gvisor:$(SUBSTRATE_VERSION)
+
+# kagent 1.0.1, installed by its own pinned CLI (see deploy/kagent/install.yaml
+# for why it is not an ArgoCD app). The CLI also installs Agent Substrate 1.0.0,
+# the gVisor sandbox every kagent 1.0 agent runs in. Checksums from the release.
+KAGENT_VERSION := 1.0.1
+KAGENT         := bin/kagent-$(KAGENT_VERSION)
+KAGENT_SHA256_darwin-arm64 := 3df94240b78feac0af6ae1b8fe5c452a68daa72ed41ef0c500015ed03ca9e375
+KAGENT_SHA256_darwin-amd64 := f0c4650d4b0fb485ef9146bde94027b0170084da848277651f3f956787622c95
+KAGENT_SHA256_linux-amd64  := f188182aaf445e5707ab8d3458f394fa30f875cc1786ec4f12a30b9fa0a8d77f
+KAGENT_SHA256_linux-arm64  := a6ec9809094cdab0f3de6f662309f6accfa645cb8d5eec1551469689c73589e5
+OS   := $(shell uname -s | tr '[:upper:]' '[:lower:]')
+ARCH := $(shell uname -m | sed 's/x86_64/amd64/; s/aarch64/arm64/')
+# Kubernetes 1.37 node images (Substrate needs 1.37+) ship with kind v0.33.0.
+KIND_MIN := 0.33.0
+# Kind's node is a container: Docker, or podman when KIND_EXPERIMENTAL_PROVIDER=podman.
+CTR := $(shell if [ "$$KIND_EXPERIMENTAL_PROVIDER" = podman ]; then echo podman; \
+	elif command -v docker >/dev/null 2>&1; then echo docker; else echo podman; fi)
+# Every kagent 1.0 tool call below goes to the controller's own MCP endpoint.
+KAGENT_MCP := http://localhost:8083/mcp
 
 -include .env
 export
 
 # --- Main targets ---
 
-create: _prereqs _cluster _argocd _gateway-api _secrets _deploy _agentgateway _wait _agents
+create: _prereqs _cluster _kagent _argocd _gateway-api _secrets _deploy _agentgateway _wait _agents
 	@echo "\n✅ MCP Clinical Platform is ready!"
 	@echo "  next: make ports → make ontology-seed → make registry-seed"
 	@echo "  then open index.html and drive the demo from Claude Code\n"
@@ -38,26 +55,37 @@ registry-seed:
 ontology-seed:
 	@uv run --quiet --no-project --python 3.12 --with pyyaml==6.0.2 deploy/ontology-seed.py
 
-# Open the most recent gated tool call awaiting approval. kagent has no global
-# approvals inbox — a parked call lives in the chat session that created it, and
-# the session id goes in the URL path (a ?session= query param does not work).
+# Find the newest gated tool call awaiting approval and open it. kagent has no
+# global approvals inbox: a parked call lives in the chat Session that made it,
+# and the UI shows it at /agents/<session_id>/chat. A waiting Session still
+# reports RUNTIME_STATE_READY, so this asks for each Session's tasks
+# (list_sessions, then list_tasks) and looks for TASK_STATE_INPUT_REQUIRED.
+# Checks the five most recent clinical-ops-agent Sessions. Needs `make ports`.
 approve:
-	@S=$$(curl -s -m 5 localhost:8083/api/sessions 2>/dev/null \
-		| jq -r '[.data[] | select(.agent_id | test("clinical_ops"))][0] | "\(.id)\t\(.name)\t\(.created_at)"' 2>/dev/null); \
-	SID=$$(echo "$$S" | cut -f1); NAME=$$(echo "$$S" | cut -f2); TS=$$(echo "$$S" | cut -f3); \
-	if [ -z "$$SID" ] || [ "$$SID" = "null" ]; then \
+	@command -v jq >/dev/null || { echo "❌ jq not found"; exit 1; }
+	@mcp() { curl -s -m 20 $(KAGENT_MCP) -H 'Content-Type: application/json' \
+		-H 'Accept: application/json, text/event-stream' \
+		-d "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"$$1\",\"arguments\":$$2}}" \
+		| sed -n 's/^data: //p; /^{/p' | jq -c '.result.structuredContent // empty' 2>/dev/null; }; \
+	SIDS=$$(mcp list_sessions '{"agent":{"namespace":"$(NS)","name":"clinical-ops-agent"},"all_states":true}' \
+		| jq -r '.sessions | sort_by(.created_at) | reverse | .[:5][] | .id' 2>/dev/null); \
+	if [ -z "$$SIDS" ]; then \
 		echo "❌ no clinical-ops-agent sessions found (is 'make ports' running?)"; exit 1; \
 	fi; \
-	STATE=$$(curl -s "localhost:8083/api/sessions/$$SID/tasks" | jq -r '.data[].status.state' 2>/dev/null | head -1); \
-	if [ "$$STATE" = "input-required" ]; then \
-		URL="http://localhost:8090/agents/kagent/clinical-ops-agent/chat/$$SID"; \
-		echo "⏸  Approval pending — $$NAME"; \
-		echo "   $$URL"; \
-		open "$$URL" 2>/dev/null || true; \
-	else \
-		echo "ℹ️  Most recent session is '$$STATE' — nothing to approve."; \
-		echo "   The agent answered without calling a gated tool."; \
-	fi
+	for SID in $$SIDS; do \
+		T=$$(mcp list_tasks "{\"session_id\":\"$$SID\"}" \
+			| jq -r '[.tasks[] | select(.state == "TASK_STATE_INPUT_REQUIRED")][0] // empty | "\(.task_id)\t\(.user)"'); \
+		if [ -n "$$T" ]; then \
+			URL="http://localhost:8090/agents/$$SID/chat"; \
+			echo "⏸  Approval pending — $$(echo "$$T" | cut -f2 | cut -c1-80)"; \
+			echo "   session $$SID, task $$(echo "$$T" | cut -f1)"; \
+			echo "   $$URL"; \
+			open "$$URL" 2>/dev/null || xdg-open "$$URL" 2>/dev/null || true; \
+			exit 0; \
+		fi; \
+	done; \
+	echo "ℹ️  Nothing to approve in the last 5 clinical-ops-agent sessions."; \
+	echo "   The agent answered without calling a gated tool."
 
 claude-model:
 	@[ -n "$$ANTHROPIC_API_KEY" ] || (echo "❌ ANTHROPIC_API_KEY not set"; exit 1)
@@ -68,37 +96,19 @@ claude-model:
 	@kubectl apply -f deploy/kagent-resources/optional/claude-modelconfig.yaml
 	@echo "✅ claude-model ModelConfig applied"
 	@echo "   Swap an agent onto Claude with one patch:"
-	@echo "   kubectl patch agent clinical-ops-agent -n $(NS) --type=merge \\"
-	@echo "     -p '{\"spec\":{\"declarative\":{\"modelConfig\":\"claude-model\"}}}'"
+	@echo "   kubectl patch agents.api.kagent.dev clinical-ops-agent -n $(NS) --type=merge \\"
+	@echo "     -p '{\"spec\":{\"template\":{\"inline\":{\"modelConfig\":{\"name\":\"claude-model\"}}}}}'"
+	@echo "   Existing chat sessions keep the old model; start a new one."
 
-substrate:
-	@echo "🧬 Installing Agent Substrate (opt-in, requires gVisor)..."
-	@kubectl apply -f deploy/argocd/optional/
-	@for app in substrate-crds substrate; do \
-		echo "   Waiting for $$app..."; \
-		for i in $$(seq 1 30); do \
-			HEALTH=$$(kubectl get application $$app -n argocd -o jsonpath='{.status.health.status}' 2>/dev/null); \
-			if [ "$$HEALTH" = "Healthy" ]; then echo "   ✅ $$app healthy"; break; fi; \
-			sleep 10; \
-		done; \
-	done
-	@echo "   Pointing kagent controller at the substrate API..."
-	@kubectl patch application kagent -n argocd --type=json -p '[{"op":"add","path":"/spec/sources/1/helm/parameters","value":[{"name":"controller.substrate.enabled","value":"true"},{"name":"controller.substrate.ateApiEndpoint","value":"dns:///api.ate-system.svc:443"},{"name":"controller.substrate.atenetRouterURL","value":"http://atenet-router.ate-system.svc:80"},{"name":"controller.substrate.ateApiInsecure","value":"true"},{"name":"controller.substrate.defaultWorkerPool.name","value":"kagent-default"},{"name":"substrateWorkerPool.create","value":"true"},{"name":"substrateWorkerPool.ateomImage","value":"$(ATEOM_IMAGE)"}]}]'
-	@echo "   Waiting for the worker pool..."
-	@sleep 20
-	@kubectl create secret generic openclaw-gateway-token \
-		--from-literal=token="$${OPENCLAW_GATEWAY_TOKEN:-placeholder}" \
-		-n $(NS) --dry-run=client -o yaml | kubectl apply -f -
-	@kubectl apply -f deploy/kagent-resources/optional/sandbox-agent.yaml
-	@kubectl apply -f deploy/kagent-resources/optional/agent-harness.yaml
-	@echo "✅ Substrate applied — check with: make substrate-status"
-
+# Agent Substrate is core in kagent 1.0: every agent runs as an actor, a gVisor
+# sandbox started from a snapshot and suspended between turns.
 substrate-status:
 	@echo "\n🧬 Agent Substrate\n"
-	@kubectl get workerpools -A --no-headers 2>/dev/null | awk '{printf "  pool  %-30s %s\n", $$2, $$3}' || echo "  (no WorkerPools — substrate not installed)"
-	@kubectl get sandboxagents,agentharnesses -n $(NS) --no-headers 2>/dev/null | awk '{printf "  %-40s %s\n", $$1, $$2}' || true
+	@kubectl get workerpools.ate.dev -A --no-headers 2>/dev/null | awk '{printf "  pool    %-30s ready=%s\n", $$2, $$4}'
+	@kubectl get harnesses.api.kagent.dev -n $(NS) --no-headers 2>/dev/null | awk '{printf "  harness %s\n", $$1}'
+	@kubectl get agents.api.kagent.dev -n $(NS) --no-headers 2>/dev/null | awk '{printf "  agent   %-30s ready=%s\n", $$1, $$2}'
 	@echo ""
-	@kubectl get pods -n ate-system --no-headers 2>/dev/null | awk '{printf "  %-50s %s\n", $$1, $$3}' || echo "  (ate-system namespace absent)"
+	@kubectl get pods -n ate-system --no-headers 2>/dev/null | awk '{printf "  %-50s %s\n", $$1, $$3}'
 
 ports:
 	@pkill -f "kubectl port-forward" 2>/dev/null || true
@@ -113,7 +123,7 @@ ports:
 	@echo "✅ Port-forwards running"
 	@echo "  agentgateway MCP: http://localhost:4000/mcp"
 	@echo "  kagent UI:        http://localhost:8090"
-	@echo "  kagent API:       http://localhost:8083 (task states / approvals)"
+	@echo "  kagent MCP:       http://localhost:8083/mcp (sessions, tasks, approvals)"
 	@echo "  agentregistry UI: http://localhost:12121"
 	@AO_USER=$$(kubectl -n $(AONS) get secret auto-ontology-secrets -o jsonpath='{.data.AUTO_ONTOLOGY_ADMIN_EMAIL}' 2>/dev/null | base64 -d); \
 	AO_PW=$$(kubectl -n $(AONS) get secret auto-ontology-secrets -o jsonpath='{.data.AUTO_ONTOLOGY_ADMIN_PASSWORD}' 2>/dev/null | base64 -d); \
@@ -136,7 +146,9 @@ status:
 	@kubectl get pods -n $(NS) --no-headers 2>/dev/null | awk '{printf "  %-50s %s\n", $$1, $$3}'
 	@kubectl get pods -n $(GWNS) --no-headers 2>/dev/null | awk '{printf "  %-50s %s\n", $$1, $$3}'
 	@kubectl get pods -n $(AONS) --no-headers 2>/dev/null | awk '{printf "  %-50s %s\n", $$1, $$3}'
+	@kubectl get pods -n ate-system --no-headers 2>/dev/null | awk '{printf "  %-50s %s\n", $$1, $$3}'
 	@echo ""
+	@kubectl get agents.api.kagent.dev -n $(NS) --no-headers 2>/dev/null | awk '{printf "  agent %-26s ready=%s\n", $$1, $$2}'
 	@kubectl get applications -n argocd --no-headers 2>/dev/null | awk '{printf "  %-20s sync=%-10s health=%s\n", $$1, $$2, $$3}'
 
 logs:
@@ -147,6 +159,13 @@ logs:
 
 _prereqs:
 	@command -v kind >/dev/null    || (echo "❌ kind not found"; exit 1)
+	@V=$$(kind version | sed -n 's/^kind v\([0-9.]*\).*/\1/p'); \
+	if [ "$$(printf '%s\n%s\n' "$(KIND_MIN)" "$$V" | sort -V | head -1)" != "$(KIND_MIN)" ]; then \
+		echo "❌ kind v$$V is too old: kagent 1.0 needs Kubernetes 1.37, which needs kind v$(KIND_MIN) or newer"; \
+		echo "   upgrade: brew upgrade kind   (or https://kind.sigs.k8s.io/docs/user/quick-start/#installation)"; exit 1; fi
+	@command -v $(CTR) >/dev/null  || (echo "❌ $(CTR) not found (Kind runs its node as a container)"; exit 1)
+	@command -v curl >/dev/null    || (echo "❌ curl not found"; exit 1)
+	@command -v jq >/dev/null      || (echo "❌ jq not found (make approve and make ports need it)"; exit 1)
 	@command -v kubectl >/dev/null || (echo "❌ kubectl not found"; exit 1)
 	@command -v helm >/dev/null    || (echo "❌ helm not found"; exit 1)
 	@command -v uv >/dev/null      || (echo "❌ uv not found (make ontology-seed needs it)"; exit 1)
@@ -158,9 +177,41 @@ _prereqs:
 		*) echo "❌ NVIDIA_API_KEY not set (nvapi-…, free at build.nvidia.com) — Auto Ontology's models"; exit 1;; esac
 
 _cluster:
-	@echo "🏗️  Creating Kind cluster..."
+	@echo "🏗️  Creating Kind cluster (Kubernetes 1.37)..."
 	@kind delete cluster --name $(CLUSTER) 2>/dev/null || true
 	@kind create cluster --config deploy/kind/cluster-config.yaml --wait 120s
+	@# gVisor needs the cpuset cgroup controller. Rootless podman does not hand it
+	@# to containers by default, and every agent would then fail to start.
+	@if ! $(CTR) exec $(NODE) cat /sys/fs/cgroup/cgroup.controllers | grep -qw cpuset; then \
+		echo "❌ The Kind node has no cpuset cgroup controller: gVisor (every kagent 1.0 agent) cannot start."; \
+		echo "   Node controllers: $$($(CTR) exec $(NODE) cat /sys/fs/cgroup/cgroup.controllers)"; \
+		echo "   Rootless podman fix (once per machine), then run make create again:"; \
+		echo "   podman machine ssh \"sudo sed -i 's/^Delegate=.*/Delegate=memory pids cpu cpuset io/' /etc/systemd/system/user@.service.d/delegate.conf\" && podman machine stop && podman machine start"; \
+		exit 1; fi
+	@# Substrate's gVisor networking needs proxy ARP/NDP on the node (lost on node restart).
+	@$(CTR) exec $(NODE) sysctl -q -w net.ipv4.conf.all.proxy_arp=1
+	@$(CTR) exec $(NODE) sysctl -q -e -w net.ipv6.conf.all.proxy_ndp=1
+	@echo "   ✅ node ready: cpuset delegated, proxy ARP on"
+
+# The pinned kagent CLI, checked against the release's sha256. bin/ is gitignored.
+$(KAGENT):
+	@mkdir -p bin
+	@SHA="$(KAGENT_SHA256_$(OS)-$(ARCH))"; [ -n "$$SHA" ] || { echo "❌ no kagent CLI for $(OS)-$(ARCH)"; exit 1; }; \
+	echo "⬇️  kagent CLI v$(KAGENT_VERSION) ($(OS)-$(ARCH))"; \
+	curl -fsSL -o $@.tmp https://github.com/kagent-dev/kagent/releases/download/v$(KAGENT_VERSION)/kagent-$(OS)-$(ARCH) && \
+	GOT=$$( (shasum -a 256 $@.tmp 2>/dev/null || sha256sum $@.tmp) | cut -d' ' -f1); \
+	if [ "$$GOT" != "$$SHA" ]; then echo "❌ kagent CLI checksum mismatch ($$GOT)"; rm -f $@.tmp; exit 1; fi; \
+	chmod +x $@.tmp && mv $@.tmp $@
+
+# kagent 1.0.1 + Agent Substrate 1.0.0 + their Postgres, in the order the CLI
+# owns (six Helm releases plus CA pools, database logins and signing keys).
+# The key reaches the CLI only through the environment, never argv or a file.
+_kagent: $(KAGENT)
+	@echo "🤖 Installing kagent $(KAGENT_VERSION) + Agent Substrate (gVisor)..."
+	@OPENAI_API_KEY="$$(printf '%s' "$$OPENAI_API_KEY" | tr -d '"')" \
+		$(KAGENT) --config deploy/kagent/install.yaml install --namespace $(NS) --timeout 30m
+	@kubectl wait --for=condition=available deployment -n $(NS) --all --timeout=300s >/dev/null
+	@echo "   ✅ kagent $(KAGENT_VERSION) installed"
 
 _argocd:
 	@echo "📦 Installing ArgoCD..."
@@ -176,11 +227,7 @@ _gateway-api:
 	@kubectl apply --server-side --force-conflicts -f https://github.com/kubernetes-sigs/gateway-api/releases/download/v1.5.0/standard-install.yaml
 
 _secrets:
-	@kubectl create namespace $(NS) --dry-run=client -o yaml | kubectl apply -f -
-	@CLEAN_KEY=$$(echo $$OPENAI_API_KEY | tr -d '"'); \
-	kubectl create secret generic kagent-openai \
-		--from-literal=OPENAI_API_KEY="$$CLEAN_KEY" \
-		-n $(NS) --dry-run=client -o yaml | kubectl apply -f -
+	@# kagent-openai (the OpenAI key) is created by kagent install from .env.
 	@# Auto Ontology: the chart's bundled Secret is off, so keys stay out of git.
 	@# Model key from .env; passwords and AUTH_SECRET generated per cluster.
 	@kubectl create namespace $(AONS) --dry-run=client -o yaml | kubectl apply -f -
@@ -205,10 +252,9 @@ _secrets:
 		echo "   ✅ auto-ontology-secrets created"; }
 
 _deploy:
-	@echo "🚀 Deploying kagent + m3 + agentregistry + agentgateway + auto-ontology via ArgoCD..."
-	@kubectl create namespace $(NS) --dry-run=client -o yaml | kubectl apply -f -
+	@echo "🚀 Deploying m3 + agentregistry + agentgateway + auto-ontology via ArgoCD..."
 	@kubectl apply -f deploy/argocd/
-	@for app in agentgateway-crds agentgateway kagent m3 agentregistry auto-ontology; do \
+	@for app in agentgateway-crds agentgateway m3 agentregistry auto-ontology; do \
 		echo "   Waiting for $$app..."; \
 		for i in $$(seq 1 60); do \
 			HEALTH=$$(kubectl get application $$app -n argocd -o jsonpath='{.status.health.status}' 2>/dev/null); \
@@ -236,10 +282,10 @@ _wait:
 	done
 
 _agents:
-	@echo "⏳ Waiting for kagent CRDs..."
-	@for i in $$(seq 1 30); do \
-		kubectl get crd agents.kagent.dev >/dev/null 2>&1 && break; \
-		sleep 5; \
-	done
+	@echo "⏳ Applying the agents..."
+	@kubectl get crd agents.api.kagent.dev >/dev/null
 	@kubectl apply -f deploy/kagent-resources/
-	@echo "   ✅ medical-data-agent + clinical-ops-agent applied"
+	@# Ready means the agent compiled and its gVisor snapshot was built.
+	@kubectl wait --for=condition=Ready agents.api.kagent.dev/medical-data-agent agents.api.kagent.dev/clinical-ops-agent \
+		-n $(NS) --timeout=600s
+	@echo "   ✅ medical-data-agent + clinical-ops-agent Ready"

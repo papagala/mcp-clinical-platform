@@ -1,8 +1,8 @@
 # The ontology as one more MCP server in the federation — for agents.
 #
 # Lives in the kagent namespace beside m3, so agentgateway federates it as the
-# `ontology` target (tools appear as ontology_*) and kagent Agents reference it
-# as a Service, exactly like m3. It runs NVIDIA's MCP image with a small entry
+# `ontology` target (tools appear as ontology_*) and kagent Agents reach it
+# through a RemoteMCPServer, exactly like m3 (deploy/kagent-resources/mcp-servers.yaml). It runs NVIDIA's MCP image with a small entry
 # point (ontology-mcp/agent_identity.py) that swaps per-person OAuth for the
 # agent's own viewer account.
 apiVersion: apps/v1
