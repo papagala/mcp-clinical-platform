@@ -863,7 +863,7 @@ SLIDES = [
         "id": "a-wiring",
         "layout": "flow",
         "kicker": "Appendix · MCP, one plug standard for tools",
-        "title": "One URL, four MCP servers, 30 tools",
+        "title": "One URL, four MCP servers, 48 tools",
         "input": ["Claude Code", "`.mcp.json`: one URL"],
         "verb": "agentgateway",
         "targets_heading": "Four servers",
@@ -873,7 +873,7 @@ SLIDES = [
             "`registry_` catalogue",
             "`ontology_` meaning",
         ],
-        "output": ["tools", "30, raw SQL hidden"],
+        "output": ["tools", "48, raw SQL hidden"],
         "strip_label": "Built by others",
         "strip": ["m3, Al Attrach et al.", "Auto Ontology, NVIDIA", "kagent, agentgateway, agentregistry"],
         "factual": True,
@@ -882,10 +882,10 @@ SLIDES = [
             "MCP, the Model Context Protocol, is a plug standard for AI tools: a server describes its tools, any MCP "
             "client can discover and call them, and nobody writes glue for each pair. Claude Code is my client, and "
             "its whole configuration is one URL in .mcp.json.",
-            "Behind that URL, agentgateway federates four MCP servers into 30 tools: kagent 2, m3 5, registry 14, "
-            "ontology 9; the prefix on each tool's name says who owns it. One tool is hidden on purpose: "
+            "Behind that URL, agentgateway federates four MCP servers into 48 tools: kagent 20, m3 5, registry 14, "
+            "ontology 9; the prefix on each tool's name says who owns it. Some are hidden on purpose: "
             "execute_mimic_query, raw SQL over patient records, so through the gateway the only way to it is an "
-            "agent with a human gate.",
+            "agent with a human gate; and kagent's tools that delete sessions or run code in sandboxes.",
             "m3 is the work of Rafi Al Attrach and his co-authors; the meaning layer is NVIDIA's; kagent, "
             "agentgateway and agentregistry are other people's too. Connecting each was configuration, not "
             "engineering. Before you write a tool, look for the one someone already built.",
@@ -945,8 +945,8 @@ SLIDES = [
         "factual": True,
         "notes": [
             "About 45 seconds.",
-            "kagent's requireApproval pauses a named tool until someone clicks Approve. clinical-ops-agent can run "
-            "SQL it wrote, so execute_mimic_query waits. medical-data-agent can't run SQL it wrote, so it's ungated, by "
+            "kagent's requireApproval, set on an agent's tool binding, pauses those tools until someone clicks "
+            "Approve. clinical-ops-agent can run SQL it wrote, so execute_mimic_query waits. medical-data-agent can't run SQL it wrote, so it's ungated, by "
             "decision, not oversight. Its ask_question does have Auto Ontology write SQL from the certified "
             "definitions and run it, unreviewed: the gate is per tool, not per query.",
             "The approver can judge whether SQL is safe to run, not whether it's right: I once approved a query and "
