@@ -1,15 +1,26 @@
 # Kind cluster for MCP Clinical Platform
+#
+# kagent 1.0 runs every agent as an Agent Substrate actor: a gVisor sandbox
+# started from a snapshot. Substrate needs Kubernetes 1.37+, where
+# PodCertificateRequest and ClusterTrustBundle are GA, so the node image is
+# pinned (kind v0.33.0's default). On 1.37 no feature gates are needed.
 kind: Cluster
 apiVersion: kind.x-k8s.io/v1alpha4
 name: mcp-clinical
 nodes:
   - role: control-plane
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
     kubeadmConfigPatches:
       - |
         kind: InitConfiguration
         nodeRegistration:
           kubeletExtraArgs:
             node-labels: "ingress-ready=true"
+      # About 4 GB of images on a cold start: pull four at a time, not one.
+      - |
+        kind: KubeletConfiguration
+        serializeImagePulls: false
+        maxParallelImagePulls: 4
     extraPortMappings:
       - containerPort: 30080
         hostPort: 30080

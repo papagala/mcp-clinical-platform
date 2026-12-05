@@ -1,0 +1,33 @@
+# The two in-cluster MCP servers the agents bind to. kagent 1.0 reaches every
+# MCP server through a RemoteMCPServer: binding a plain Kubernetes Service is
+# gone. Use full DNS names; the agent runs inside a gVisor sandbox whose egress
+# is allowed only to the servers it binds.
+#
+# kagent-tool-server (Kubernetes tools) is created by the kagent chart itself.
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: m3
+  namespace: kagent
+spec:
+  description: MIMIC-IV demo v2.2 (SQLite, 100 patients), served by m3
+  url: http://m3.kagent.svc.cluster.local:3000/mcp
+  protocol: STREAMABLE_HTTP
+  timeout: 60s
+  sseReadTimeout: 5m0s
+---
+# NVIDIA Auto Ontology, agent-facing adapter (deploy/auto-ontology/ontology-mcp.yaml).
+# Every call runs as the agents' own viewer account. ask_question and
+# check_answerable call NVIDIA's hosted models and can take minutes when several
+# agents ask at once; the adapter itself allows 600 s (AUTO_ONTOLOGY_MCP_TIMEOUT_S).
+apiVersion: api.kagent.dev/v1alpha3
+kind: RemoteMCPServer
+metadata:
+  name: ontology
+  namespace: kagent
+spec:
+  description: NVIDIA Auto Ontology - certified clinical definitions over MIMIC-IV
+  url: http://ontology.kagent.svc.cluster.local:3003/mcp
+  protocol: STREAMABLE_HTTP
+  timeout: 10m0s
+  sseReadTimeout: 10m0s

@@ -1,5 +1,6 @@
 # Kubernetes Gateway API + agentgateway resources for MCP federation
-# Deploys agentgateway proxy that federates kagent, m3, and agentregistry MCP servers.
+# Deploys agentgateway proxy that federates kagent, m3, agentregistry and Auto Ontology MCP servers.
+# kagent's target is the controller's own /mcp (kagent 1.0.1: 27 tools, 20 left after the Deny below).
 ---
 # Gateway API CRDs must be installed first (done in Makefile _gateway-api target)
 apiVersion: gateway.networking.k8s.io/v1
@@ -17,8 +18,8 @@ spec:
         namespaces:
           from: All
 ---
-# Virtual MCP backend — federates all 3 MCP servers
-# Tool names are auto-prefixed: kagent_*, m3_*, registry_*
+# Virtual MCP backend — federates all 4 MCP servers
+# Tool names are auto-prefixed: kagent_*, m3_*, registry_*, ontology_*
 apiVersion: agentgateway.dev/v1alpha1
 kind: AgentgatewayBackend
 metadata:
@@ -27,27 +28,44 @@ metadata:
 spec:
   # Raw SQL over patient records must not be reachable directly. It is exposed
   # only through clinical-ops-agent, where requireApproval gates it — the agent
-  # talks to m3 as a K8s Service, bypassing this gateway policy.
+  # reaches m3 through its own RemoteMCPServer, not through this gateway.
   #
   # Without this, any gateway client can call m3_execute_mimic_query and skip
   # the approval entirely. Deny both hides it from tools/list and rejects
   # call_tool.
   #
+  # kagent 1.0's /mcp also brings tools that destroy state or run code:
+  # deleting a Session (with its pending approvals) or a checkpoint, and
+  # creating, writing to, running in, killing or deleting a sandbox. None of
+  # them is part of the demo, so the same Deny hides them from Claude Code.
+  #
   # NOTE: this policy MUST sit at spec.policies (backend level). The same block
-  # under targets[].static.policies is silently accepted but never enforced in
-  # agentgateway v1.0.1. The CEL matches the UNPREFIXED tool name.
+  # under targets[].static.policies was silently accepted but never enforced in
+  # agentgateway v1.0.1 (not re-tested on v1.8.1). The CEL matches the
+  # UNPREFIXED tool name.
   policies:
+    # agentgateway v1.8.1 cuts an upstream MCP call off after 10 s
+    # ("upstream call timeout"). One agent turn through kagent_invoke_agent,
+    # or one check_answerable / ask_question on the ontology, takes longer:
+    # often 15-60 s, minutes when NVIDIA's models are queued.
+    http:
+      requestTimeout: 15m
     mcp:
       authorization:
         action: Deny
         policy:
           matchExpressions:
-            - 'mcp.tool.name == "execute_mimic_query"'
+            - >-
+              mcp.tool.name in ["execute_mimic_query",
+              "delete_session", "delete_session_checkpoint",
+              "create_sandbox", "write_sandbox_file", "start_sandbox_process",
+              "kill_sandbox_process", "delete_sandbox"]
   mcp:
     # No protocol-level session: the gateway stops minting Mcp-Session-Id and
     # every POST stands alone, so any replica can answer any request. This is
     # the deployment-level half of "stateless" — it does NOT change the
-    # negotiated spec revision, which rmcp 0.16 caps at 2025-06-18 in v1.0.1.
+    # negotiated spec revision: v1.8.1 answers initialize with 2025-06-18 and
+    # does not implement 2026-07-28's server/discover.
     #
     # Trade-off: Stateless disables the GET/DELETE endpoints, so there is no
     # downstream SSE stream for server-initiated messages. Nothing here needs
@@ -69,6 +87,14 @@ spec:
         static:
           host: agentregistry.kagent.svc.cluster.local
           port: 31313
+          protocol: StreamableHTTP
+      # NVIDIA Auto Ontology — certified clinical meaning (deploy/auto-ontology).
+      # Nine read-only tools, called as the agent's own viewer account. Stateless
+      # (FASTMCP_STATELESS_HTTP) to match sessionRouting above.
+      - name: ontology
+        static:
+          host: ontology.kagent.svc.cluster.local
+          port: 3003
           protocol: StreamableHTTP
 ---
 # Route /mcp traffic to the federated backend

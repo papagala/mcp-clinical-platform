@@ -1,0 +1,59 @@
+# NVIDIA Auto Ontology — the meaning layer of the platform.
+#
+# The upstream chart is used exactly as NVIDIA publishes it (NGC, 1.3.0); the
+# patches below are the only changes, and they are additive:
+#
+#   mimic-sqlite.yaml   copy m3's MIMIC-IV demo SQLite — the same file m3 serves —
+#                       into the backend and ingestion pods, read-only
+#   oauth-sidecar.yaml  run NVIDIA's own MCP server beside the frontend, so a
+#                       human can sign in to it from Claude Code (OAuth)
+#   postgres-connections.yaml
+#                       max_connections 300: compilation exhausts the default 100
+#
+# plus one resource the chart does not have:
+#
+#   ontology-mcp.yaml   the same nine MCP tools under a service identity, for
+#                       in-cluster agents, federated behind agentgateway
+#
+# Rendered by ArgoCD with `kustomize build --enable-helm` (set in argocd-cm by
+# `make create`). Install from NGC, not from the chart in NVIDIA's git repo: the
+# git chart's alembicRevision runs ahead of the 1.3.0 images and the backend
+# init container would wait forever.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+helmCharts:
+  - name: auto-ontology
+    repo: https://helm.ngc.nvidia.com/nvidia
+    version: 1.3.0
+    releaseName: auto-ontology
+    namespace: auto-ontology
+    valuesInline:
+      # The Secret is created by `make create` from .env, so no key lands in git.
+      # (The chart's bundled Secret would also regenerate AUTH_SECRET on every
+      # ArgoCD render — `lookup` returns nothing under `helm template`.)
+      bundledSecret:
+        enabled: false
+      pgadmin:
+        enabled: false
+      # Must equal the origin the browser uses: `make ports` forwards 3000.
+      appUrl: http://localhost:3000
+      # Where the OAuth MCP sidecar is reached, without the /mcp suffix.
+      mcpPublicUrl: http://localhost:3003
+      postgres:
+        persistence:
+          size: 2Gi
+
+resources:
+  - ontology-mcp.yaml
+
+patches:
+  - path: patches/mimic-sqlite.yaml
+  - path: patches/oauth-sidecar.yaml
+  - path: patches/postgres-connections.yaml
+
+configMapGenerator:
+  - name: ontology-mcp
+    namespace: kagent
+    files:
+      - ontology-mcp/agent_identity.py

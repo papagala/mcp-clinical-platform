@@ -1,0 +1,18 @@
+# Configuration for the pinned kagent CLI: `make create` runs
+#   bin/kagent --config deploy/kagent/install.yaml install --namespace kagent
+#
+# Why a CLI and not ArgoCD: kagent 1.0 needs Agent Substrate (the gVisor
+# sandbox every agent runs in), certificate authorities, a Postgres with
+# certificate logins, and signing keys. `kagent install` creates those
+# imperatively, between six Helm releases, in a fixed order. ArgoCD cannot
+# replay those steps, so kagent is the one component installed outside GitOps.
+#
+# The OpenAI key comes from the OPENAI_API_KEY environment variable (the
+# Makefile loads it from .env). It is never written to a file.
+install:
+  defaultModelProvider: OpenAI
+  kagent:
+    version: 1.0.1          # kagent-crds and kagent charts
+    valuesFiles: [values.yaml]
+  substrate:
+    version: 1.0.0          # substrate-crds, substrate, and by default atelet and podcert

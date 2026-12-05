@@ -1,0 +1,23 @@
+# Helm values for the kagent 1.0.1 chart, layered on top of what
+# `kagent install` sets itself (Substrate endpoints, client certificates,
+# the default Harnesses, the gVisor WorkerPool).
+
+providers:
+  openAI:
+    # The chart's default-model-config. The two agents in this repo use their
+    # own ModelConfig (deploy/kagent-resources/modelconfig.yaml); this one is
+    # what kagent's UI offers for new agents.
+    model: gpt-4.1-mini
+    config:
+      apiFormat: chatCompletions   # the CLI would pick the Responses API
+
+config:
+  runtimeDefaults:
+    builtinTools:
+      # Every agent runtime gets a `bash` tool by default. clinical-ops-agent
+      # can reach m3, so bash would let it POST to m3's /mcp and run raw SQL
+      # without the approval gate. Off for every agent.
+      disableBash: true
+      # ask_user would park a task as "input required" just like an approval,
+      # which makes a waiting approval harder to find. Off.
+      disableAskUser: true

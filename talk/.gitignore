@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+build/
+sources/
+.scratch/
+*.pyc
+.DS_Store

@@ -1,0 +1,58 @@
+# Give Auto Ontology the same MIMIC-IV demo database m3 serves.
+#
+# m3 bakes the SQLite file into its image (`m3 init mimic-iv-demo` at build
+# time), so an init container from that image copies it into an emptyDir. Both
+# the backend (runs answer SQL) and ingestion (reads schema, profiles values,
+# compiles) need it at the same path: CONNECTION_STRINGS=sqlite:////data/...
+#
+# The copy is chmod 444 and owned by root while the app runs as a non-root user,
+# so Auto Ontology can read the data but physically cannot change it.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auto-ontology
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: mimic-demo-db
+          image: oswaldodocker/m3-mimic-demo:0.0.3
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "cp /root/m3_data/databases/mimic_iv_demo.db /data/ && chmod 444 /data/mimic_iv_demo.db"]
+          volumeMounts:
+            - name: mimic-demo-db
+              mountPath: /data
+      containers:
+        - name: backend
+          volumeMounts:
+            - name: mimic-demo-db
+              mountPath: /data
+              readOnly: true
+      volumes:
+        - name: mimic-demo-db
+          emptyDir: {}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ingestion
+spec:
+  template:
+    spec:
+      initContainers:
+        - name: mimic-demo-db
+          image: oswaldodocker/m3-mimic-demo:0.0.3
+          imagePullPolicy: IfNotPresent
+          command: ["sh", "-c", "cp /root/m3_data/databases/mimic_iv_demo.db /data/ && chmod 444 /data/mimic_iv_demo.db"]
+          volumeMounts:
+            - name: mimic-demo-db
+              mountPath: /data
+      containers:
+        - name: ingestion
+          volumeMounts:
+            - name: mimic-demo-db
+              mountPath: /data
+              readOnly: true
+      volumes:
+        - name: mimic-demo-db
+          emptyDir: {}
