@@ -56,7 +56,7 @@ RUN_EVAL = ["run_eval.py", REPO + "eval/run_eval.py"]
 DECK = {
     "title": "Build Agents You Can Check",  # browser tab title
     "lang": "en-GB",
-    "max_slides": 36,  # check.py fails above this: 26 main + 10 appendix
+    "max_slides": 37,  # check.py fails above this: 27 main + 10 appendix
     "max_words": 45,  # visible words per slide, title excluded; main slides aim for 25 or fewer
 }
 
@@ -709,6 +709,40 @@ SLIDES = [
         ],
         "sources": [RUN_EVAL, EVAL, NVIDIA_AO, RESULTS],
     },
+    {
+        "id": "rerun",
+        "layout": "bars",
+        "kicker": "Results · rerun · Haiku · full MIMIC-IV",
+        "title": "Rerun one agent at a time: Haiku with the ontology matched 14 of 15",
+        "title_lines": ["Rerun one agent at a time: Haiku with", "the ontology matched 14 of 15"],
+        # Round 2, pre-registered in eval/README.md: a fresh cluster, --workers 1, the 5 vague questions x 3 runs.
+        # From eval/results/round2/report.md (local only).
+        "bars": [
+            {"label": "Haiku", "value": 6, "text": "6 of 15"},
+            {"label": "Haiku + ontology", "value": 14, "text": "14 of 15", "accent": True},
+            {"label": "+ a checker agent", "value": 13, "text": "13 of 15", "accent": True},
+        ],
+        "scale": {"max": 15, "ticks": [[0, "0"], [5, "5"], [10, "10"], [15, "15"]]},
+        "axis": "runs that matched, of 15: 5 questions × 3",
+        "caption": "A checker: 3× the cost, 2× the time, no more matches.",
+        "reveal": True,
+        "factual": True,
+        "notes": [
+            "About a minute.",
+            "So I reran it, written down beforehand: a fresh cluster, one agent at a time, Haiku only, the five "
+            "vague questions. No lookup failed this time: zero of ten, against 27 of 45 before.",
+            "Without the ontology: 6 of 15, the same as before. - Press. With it: 14 of 15, up from 11. Runs took "
+            "62 seconds, not 141: about five times the bare run, not fourteen. Same answer on every run for four of "
+            "the five questions, up from one.",
+            "- Press. And the idea from the break: three small agents in a row, one looks the words up, one "
+            "answers, one checks. 13 of 15: no better. It cost three times as much and took twice as long. What it "
+            "did do: its worst answer was 6% off, where the plain version's worst was 111%. Fewer big mistakes, not "
+            "more matches.",
+            "Fifteen runs is small: one run either way is noise. The prompt note is still there, and the 24 clear "
+            "questions weren't rerun.",
+        ],
+        "sources": [EVAL, RESULTS, RUN_EVAL],
+    },
     # ------------------------------------------------------------------------------------------ human judgment
     {
         "id": "my-mistake",
@@ -835,7 +869,7 @@ SLIDES = [
             "- ontology.html in the repo root draws all 31 terms; it opens as a local file.",
             "- Clone command for the chat: git clone -b feat/auto-ontology "
             "https://github.com/papagala/mcp-clinical-platform.git",
-            "- About minute 24, or 29 with the demo. Stop here; the appendix is for questions.",
+            "- About minute 25, or 30 with the demo. Stop here; the appendix is for questions.",
         ],
         "sources": [
             ["MIMIC-IV, PhysioNet", "https://physionet.org/content/mimiciv/2.2/"],

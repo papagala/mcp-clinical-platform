@@ -122,6 +122,28 @@ EVAL_RESULTS=$PWD/eval/results/round2 ev run --reps 3 --workers 1 --model claude
 EVAL_RESULTS=$PWD/eval/results/round2 ev report
 ```
 
+### Round 2 results (5 Dec 2026)
+
+Haiku 5.5, the 5 vague questions × 3 runs, one agent at a time (`--workers 1`), on a fresh kagent 1.0.1 cluster
+whose ontology was re-drafted and re-certified from the same file. The 24 clear questions were not rerun.
+
+| Haiku | bare | ontology | workflow |
+|---|---|---|---|
+| runs matching the house definition | 6/15 | **14/15** | 13/15 |
+| questions with the same answer every run | 1/5 | 4/5 | 4/5 |
+| average miss / worst miss | 86% / 513% | 7.6% / 111% | 0.6% / 6% |
+| seconds per run | 11.8 | 61.5 | 120.3 |
+| cost per run (USD) | 0.007 | 0.008 | 0.023 |
+| `check_answerable` calls that failed | – | 0/10 | 0/16 |
+
+- With one agent at a time, no `check_answerable` call failed, and Haiku + ontology rose from round 1's 11/15 to
+  14/15, at about 5× the bare run's time instead of 14×.
+- **Primary outcome: the workflow did not beat the ontology arm** (13/15 vs 14/15, within noise at 15 runs). It
+  cost about 3× and took about 2× as long. Its misses were smaller (worst 6% off vs 111%; the ontology arm's
+  worst was the average-lactate run that kept impossible values, as in round 1), so the check step reduced big
+  errors rather than adding matches.
+- Same caveats as round 1: the prompt note differs between arms, and 15 runs per arm can suggest, not establish.
+
 ## Data handling
 
 **The eval agent's own model sees full-MIMIC query results.** Both arms run on
